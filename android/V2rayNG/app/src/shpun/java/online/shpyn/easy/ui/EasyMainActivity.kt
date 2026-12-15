@@ -226,6 +226,8 @@ class EasyMainActivity : ComponentActivity() {
      */
     private fun openCustomTab(url: String) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).apply {
+            // A separately installed cabinet WebAPK may otherwise claim this link.
+            setPackage("com.android.chrome")
             putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
             putExtra("android.support.customtabs.extra.SHARE_STATE", 2) // no share button for the consent page
         }

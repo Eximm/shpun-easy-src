@@ -58,7 +58,10 @@ object EasyAccount {
         val origin = origin(context) ?: return null
         val req = OwnerAuth.newRequest()
         EasyStore.accountPending = EasyDeviceKey.seal(gson.toJson(Pending(req.state, req.verifier, System.currentTimeMillis())))
-        return req.authorizeUrl(origin)
+        val url = req.authorizeUrl(origin)
+        // Older ShpunApp service workers serve index.html for /easy/* navigations.
+        // The pilot forwards this exact API alias to the same PKCE consent handler.
+        return if (origin == "https://app.shpun.net") url.replaceFirst("/easy/authorize?", "/api/v1/easy/authorize?") else url
     }
 
     enum class Outcome { SIGNED_IN, DENIED, IGNORED, EXPIRED_CODE, RATE_LIMITED, UNAVAILABLE }
