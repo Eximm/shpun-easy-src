@@ -1,0 +1,1 @@
+-keep class org.bouncycastle.math.ec.rfc8032.** { *; }

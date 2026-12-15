@@ -1,0 +1,14 @@
+<resources>
+    <!-- No trust by default. The release operator supplies an independent pinned update key. -->
+    <string name="easy_update_origin" translatable="false"></string>
+    <string-array name="easy_update_keys" translatable="false" />
+    <string name="easy_update_available">Доступно обновление %1$s</string>
+    <string name="easy_update_body">Ваши подписки и код останутся на телефоне. Android попросит подтвердить установку.</string>
+    <string name="easy_update_later">Позже</string>
+    <string name="easy_update_install">Обновить</string>
+    <string name="easy_update_wait">Загружаем и проверяем обновление…</string>
+    <string name="easy_update_permission">Разрешите установку из Shpun Easy в настройках Android и вернитесь сюда.</string>
+    <string name="easy_update_failed">Не удалось проверить обновление. Попробуйте позже.</string>
+    <string name="easy_update_check">Проверить обновления приложения</string>
+    <string name="easy_update_none">Новых версий пока нет</string>
+</resources>

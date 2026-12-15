@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shpun Easy flavor manifest overlay: makes EasyMainActivity the launcher. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- #8: HWID and the device token must not be cloned to another device through backup/restore. -->
+    <application
+        android:allowBackup="false"
+        tools:replace="android:allowBackup">
+        <!-- #8: subscription response gate, resolved by name in every process (UI, :bg, :tasks). -->
+        <meta-data
+            android:name="com.v2ray.ang.SUBSCRIPTION_RESPONSE_GATE"
+            android:value="online.shpyn.easy.EasyGate" />
+        <!-- A-018: Shpun colours and links on the upstream (advanced) screens. -->
+        <meta-data
+            android:name="com.v2ray.ang.BRAND"
+            android:value="online.shpyn.easy.EasyBrand" />
+        <activity
+            android:name="online.shpyn.easy.ui.EasyMainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@style/AppThemeDayNight.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+        </activity>
+
+        <!-- Upstream main screen stays available as "advanced mode" but is no longer a launcher. -->
+        <activity
+            android:name="com.v2ray.ang.ui.mobile.main.MainActivity"
+            tools:node="merge">
+            <intent-filter tools:node="removeAll" />
+            <meta-data
+                android:name="android.app.shortcuts"
+                tools:node="remove" />
+        </activity>
+
+        <!-- A-018: upstream import entry points would add configs to the shared v2rayNG list, bypassing
+             the Easy slots, and then open the upstream screen. Subscriptions are added on the Easy
+             subscriptions screen (later: binding code via the ShpunApp cabinet, #11). -->
+        <activity
+            android:name="com.v2ray.ang.ui.UrlSchemeActivity"
+            android:enabled="false"
+            tools:node="merge" />
+        <activity
+            android:name="com.v2ray.ang.ui.shortcut.ScScannerActivity"
+            android:enabled="false"
+            tools:node="merge" />
+    </application>
+</manifest>

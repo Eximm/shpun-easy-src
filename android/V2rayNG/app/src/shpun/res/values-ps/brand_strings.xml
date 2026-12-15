@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SHPUN branding overrides of upstream strings (flavor overlay). -->
+<resources>
+    <string name="app_name" translatable="false">Shpun Easy</string>
+    <string name="app_widget_name">Shpun</string>
+    <string name="app_tile_name">Shpun</string>
+</resources>

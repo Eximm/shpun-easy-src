@@ -1,0 +1,4 @@
+{"schema":"shpun-easy-activation/v1","payload_id":"p-test-bundle-1-3","bundle_id":"test-bundle-1",
+ "generation":3,"issued_at":1765756800,
+ "slots":{"mobile":null},"support":{"telegram":"https://t.me/example_support"},
+ "flags":{"offline_first_connect":true}}

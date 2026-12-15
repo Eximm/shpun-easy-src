@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string-array name="shpun_device_endpoints" translatable="false">
+    <item>https://app.shpun.net/api/v1/easy</item>
+    <item>https://app.shpyn.online/api/v1/easy</item>
+  </string-array>
+  <string name="easy_update_origin" translatable="false">https://app.shpun.net</string>
+  <string-array name="shpun_activation_keys" translatable="false">
+    <item>activation-v1:833b5a1170946db94b15dd80af6a05d3fdf96a6325901f8704e543f6b536b170</item>
+  </string-array>
+  <string-array name="easy_update_keys" translatable="false">
+    <item>updates-v1:5034c3a34f1747501954821b518f271293732617b2eb975b27559b637038cab3</item>
+  </string-array>
+  <string name="easy_account_origin" translatable="false">https://app.shpun.net</string>
+</resources>

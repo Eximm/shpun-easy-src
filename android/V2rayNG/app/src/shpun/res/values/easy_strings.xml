@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shpun Easy UI strings. Product language is Russian: default values are Russian for every locale. -->
+<resources>
+    <string name="easy_status_on">Защита включена</string>
+    <string name="easy_status_off">Защита выключена</string>
+    <string name="easy_status_working">Подождите…</string>
+    <string name="easy_button_on">Включить</string>
+    <string name="easy_button_off">Выключить</string>
+    <string name="easy_using">Используется: %1$s</string>
+    <string name="easy_using_fallback">Используется запасная подписка: %1$s</string>
+
+    <string name="easy_mode_title">Какую подписку использовать</string>
+    <string name="easy_mode_auto">Авто</string>
+    <string name="easy_mode_wifi">Wi-Fi</string>
+    <string name="easy_mode_mobile">Мобильный</string>
+
+    <string name="easy_slot_wifi">Подписка для Wi-Fi</string>
+    <string name="easy_slot_mobile">Подписка для мобильного интернета</string>
+    <string name="easy_slot_missing">Нет подписки</string>
+    <string name="easy_slot_expired">Подписка закончилась</string>
+    <string name="easy_slot_not_loaded">Подписка ещё не загружена</string>
+    <string name="easy_slot_ok">Действует</string>
+    <string name="easy_slot_until">Действует до %1$s</string>
+
+    <string name="easy_help">Помощь</string>
+    <string name="easy_help_fallback">Позвоните тому, кто установил вам это приложение.</string>
+    <!-- Filled when Shpun support link is agreed (owner). Empty = show easy_help_fallback. -->
+    <!-- Fallback only: the support link comes from the subscription (Support-Url) or activation. -->
+    <string name="easy_support_url" translatable="false">https://app.shpun.net</string>
+    <string name="easy_settings">Настройки</string>
+
+    <string name="easy_msg_no_network">Нет интернета. Проверьте Wi-Fi или мобильные данные.</string>
+    <string name="easy_msg_slot_missing">%1$s: нет подписки. Попросите прислать новое приложение.</string>
+    <string name="easy_msg_slot_expired">%1$s: подписка закончилась — нужно продлить.</string>
+    <string name="easy_msg_start_failed">Не удалось подключиться. Попробуйте ещё раз.</string>
+    <string name="easy_msg_vpn_denied">Чтобы включить защиту, нужно нажать «OK» в системном окне.</string>
+    <string name="easy_msg_bad_link">Это не похоже на ссылку подписки.</string>
+    <string name="easy_msg_link_saved">%1$s: подписка сохранена.</string>
+    <string name="easy_msg_update_failed">Не удалось обновить подписку. Проверьте интернет.</string>
+    <string name="easy_msg_updated">Подписки обновлены.</string>
+    <string name="easy_msg_hwid_not_supported">%1$s: сервер не принял телефон. Напишите в поддержку.</string>
+    <string name="easy_msg_device_limit">%1$s: лимит устройств. Отключите старое в кабинете.</string>
+    <string name="easy_msg_service_profile">%1$s: сервер ответил не подпиской. Настройки сохранены.</string>
+
+    <string name="easy_import_link">%1$s: вставить ссылку</string>
+    <string name="easy_scan_qr">%1$s: сканировать QR-код</string>
+    <string name="easy_link_hint">Ссылка подписки</string>
+    <string name="easy_refresh">Обновить подписки</string>
+    <string name="easy_advanced">Расширенный режим (v2rayNG)</string>
+    <string name="easy_licenses">О программе и лицензии</string>
+    <string name="easy_source_code">Исходный код (GPL-3.0)</string>
+    <!-- GPL-3.0 source offer (ADR-0003): public mirror of the sources of every released APK. -->
+    <string name="easy_source_url" translatable="false">https://github.com/Eximm/shpun-easy-src</string>
+    <string name="easy_back">Назад</string>
+    <string name="easy_save">Сохранить</string>
+    <string name="easy_cancel">Отмена</string>
+
+    <!-- A-018 (#17): main screen variant A, server list, navigation -->
+    <string name="easy_nav_home">Главная</string>
+    <string name="easy_nav_servers">Серверы</string>
+    <string name="easy_chip_off">Защита выключена</string>
+    <string name="easy_chip_wait">Подключение…</string>
+    <string name="easy_chip_on">Защита включена</string>
+    <string name="easy_chip_rejected">Устройство не принято</string>
+    <string name="easy_power_on_desc">Включить защиту</string>
+    <string name="easy_power_off_desc">Выключить защиту</string>
+    <string name="easy_protected_for">В защите %1$s</string>
+    <string name="easy_change">сменить</string>
+    <string name="easy_sub_until">до %1$s</string>
+    <string name="easy_status_active">Активна</string>
+    <string name="easy_status_ending">Скоро закончится</string>
+    <string name="easy_status_expired">Закончилась</string>
+    <string name="easy_status_not_loaded">Не загружена</string>
+    <string name="easy_on_this_phone">На телефоне</string>
+    <string name="easy_term_label">Срок действия</string>
+    <string name="easy_term_unknown">Без срока</string>
+    <string name="easy_left_label">Осталось</string>
+    <string name="easy_days_one">%d день</string>
+    <string name="easy_days_few">%d дня</string>
+    <string name="easy_days_many">%d дней</string>
+    <string name="easy_updated_label">Обновлено</string>
+    <!-- Russian plural forms chosen in code: the UI is Russian on every device locale. -->
+    <string name="easy_days_left_one">осталось %d день</string>
+    <string name="easy_days_left_few">осталось %d дня</string>
+    <string name="easy_days_left_many">осталось %d дней</string>
+    <string name="easy_auto">Автовыбор</string>
+    <string name="easy_auto_hint">выбирает самый быстрый сервер</string>
+    <string name="easy_auto_using">сейчас: %1$s</string>
+    <string name="easy_manual_hint">выбран вручную</string>
+    <string name="easy_pick_yourself">Или выберите сам:</string>
+    <string name="easy_ping_ms">%1$d мс</string>
+    <string name="easy_ping_none">нет ответа</string>
+    <string name="easy_ping_unknown">—</string>
+    <string name="easy_ping_checking">…</string>
+    <string name="easy_no_servers_no_sub_title">На телефоне нет подписки</string>
+    <string name="easy_no_servers_no_sub">Подключите подписку на главном экране.</string>
+    <string name="easy_msg_nothing_to_update">На телефоне пока нет подписки — обновлять нечего.</string>
+    <string name="easy_import_button">Добавить на этот телефон</string>
+    <string name="easy_import_title">Добавить на этот телефон?</string>
+    <string name="easy_import_text">Текущее подключение не изменится.</string>
+    <string name="easy_import_confirm">Добавить</string>
+    <string name="easy_import_added">Подписка добавлена на телефон.</string>
+    <string name="easy_import_added_active">Подписка добавлена и выбрана.</string>
+    <string name="easy_import_expired">Время вышло. Добавьте ещё раз.</string>
+    <string name="easy_import_changed">Телефон обновился. Добавьте ещё раз.</string>
+    <string name="easy_import_refused">Эту подписку сюда добавить нельзя.</string>
+    <string name="easy_import_unavailable">Не удалось проверить добавление. Откройте «Подписки» или попробуйте ещё раз.</string>
+    <string name="easy_notice_close">Скрыть сообщение</string>
+    <string name="easy_test_ping">Проверить пинг</string>
+    <string name="easy_testing">Проверяем…</string>
+    <string name="easy_update">Обновить</string>
+    <string name="easy_no_servers">В подписке пока нет серверов. Нажмите «Обновить».</string>
+    <string name="easy_device_rejected_title">Сервер не принял это устройство</string>
+    <string name="easy_device_rejected_body">%1$s сохранена. Поддержка проверит устройство.</string>
+    <string name="easy_device_limit_title">Достигнут лимит устройств</string>
+    <string name="easy_device_limit_body">Отключите старое устройство в кабинете. %1$s сохранена.</string>
+    <string name="easy_no_subs_title">Подписок пока нет</string>
+    <string name="easy_no_subs_text">Попросите родственника или поддержку Shpun прислать ссылку на подписку или QR-код.</string>
+    <string name="easy_add_link">Вставить ссылку подписки</string>
+    <string name="easy_add_qr">Сканировать QR-код</string>
+    <!-- About screen of the advanced mode: upstream attribution (GPL-3.0 notice kept, ADR-0001). -->
+    <string name="easy_upstream_notice">Shpun Easy основан на v2rayNG (© 2dust и участники проекта, GPL-3.0) и Xray-core (MPL-2.0). Исходный код этой сборки доступен по ссылке «Исходный код».</string>
+
+    <!-- A-018: subscriptions screen, settings, support -->
+    <string name="easy_subs_title">Подписки</string>
+    <string name="easy_subs_manage">Управление подписками</string>
+    <string name="easy_subs_count">Подключено: %1$d из 2</string>
+    <string name="easy_subs_note">Ссылку подписки изменить нельзя. Если поддержка прислала новую — удалите старую подписку и добавьте новую.</string>
+    <string name="easy_slot_short_wifi">Для Wi-Fi</string>
+    <string name="easy_slot_short_mobile">Для мобильного интернета</string>
+    <string name="easy_slot_empty">Подписка не добавлена</string>
+    <string name="easy_servers_count">Серверов: %1$d</string>
+    <string name="easy_delete">Удалить</string>
+    <string name="easy_delete_title">Удалить подписку с телефона?</string>
+    <string name="easy_delete_text">Оба режима на телефоне перестанут работать. В кабинете подписка останется.</string>
+    <string name="easy_paste_clipboard">Вставить из буфера обмена</string>
+    <string name="easy_msg_slot_occupied">%1$s уже есть. Чтобы заменить, сначала удалите её.</string>
+    <string name="easy_msg_slot_deleted">%1$s удалена.</string>
+    <string name="easy_msg_slot_updated">%1$s обновлена.</string>
+    <string name="easy_support">Связаться с поддержкой</string>
+    <string name="easy_support_hint">Если что-то не работает — поможем</string>
+    <string name="easy_group_subs">Подписки</string>
+    <string name="easy_group_help">Помощь</string>
+    <string name="easy_group_about">О приложении</string>
+    <string name="easy_advanced_hint">Для опытных: маршрутизация, приложения, DNS</string>
+    <string name="easy_version">Версия %1$s</string>
+    <string name="easy_testing_update">Обновляем…</string>
+
+    <!-- Device code and recovery (#11, #25) -->
+    <string-array name="shpun_device_endpoints" translatable="false" />
+    <!-- #33: origin of the owner sign-in. Empty: no sign-in in this build (release waits for App Links on the
+         production domain with the release certificate, contracts/account-api.md §2). -->
+    <string name="easy_account_origin" translatable="false"></string>
+    <string name="easy_code_title">Код этого телефона</string>
+    <string name="easy_code_hint">Назовите код тому, кто помогает подключить подписку. Оставьте этот экран открытым.</string>
+    <string name="easy_code_send">Отправить код</string>
+    <string name="easy_code_share_text">Код моего телефона для Shpun Easy: %1$s</string>
+    <string name="easy_code_waiting">Код появится, когда телефон подключится к интернету.</string>
+    <string name="easy_code_unavailable">Код пока недоступен. Добавьте подписку ссылкой или QR.</string>
+    <string name="easy_code_revoked">Телефон отключён в кабинете. Напишите в поддержку.</string>
+    <string name="easy_code_other_ways">Другие способы</string>
+    <string name="easy_restore">Вернуть по коду</string>
+    <string name="easy_confirm_title">Добавить подписку?</string>
+    <string name="easy_confirm_text">Запрос от %1$s. Подтвердите, только если вы сами попросили добавить подписку.</string>
+    <string name="easy_accept_start">Добавить и подключить</string>
+    <string name="easy_confirm_accept">Добавить</string>
+    <string name="easy_confirm_reject">Это не я</string>
+    <string name="easy_msg_restored">Подписки получены.</string>
+    <string name="easy_msg_device_unavailable">Сервер Shpun сейчас недоступен. Попробуйте позже.</string>
+    <string name="easy_no_working_title">Добавить подписку</string>
+    <string name="easy_code_section">Вернуть подписки по коду</string>
+    <!-- One subscription per bundle (#29, A-022) -->
+    <string name="easy_bundle_default_title">Подписка Shpun</string>
+    <string name="easy_traffic_main">Основной трафик</string>
+    <string name="easy_traffic_mobile">Мобильный трафик</string>
+    <string name="easy_traffic_unlimited">Безлимитный</string>
+    <string name="easy_traffic_unknown">нет данных</string>
+    <string name="easy_traffic_used">Использовано %1$s из %2$s</string>
+    <string name="easy_traffic_left">Осталось %1$s</string>
+    <string name="easy_traffic_refill">Сброс лимита %1$s</string>
+    <string name="easy_add_new_sub">Добавить новую подписку</string>
+    <string name="easy_open_cabinet">Перейти в ShpunApp</string>
+    <string name="easy_cabinet_url" translatable="false">https://app.shpun.net</string>
+    <string name="easy_msg_sub_deleted">Подписка удалена с телефона.</string>
+    <!-- Several subscriptions on one phone (#31) -->
+    <string name="easy_other_subs">Другие подписки на телефоне</string>
+    <string name="easy_choose">Выбрать</string>
+    <string name="easy_switch_checking">Проверяем…</string>
+    <string name="easy_switch_title">Перейти на эту подписку?</string>
+    <string name="easy_switch_text">Текущая подписка останется — к ней можно вернуться.</string>
+    <string name="easy_delete_other_text">Удалится только с телефона. В кабинете и остальные — без изменений.</string>
+    <string name="easy_msg_switched">Подписка выбрана.</string>
+    <string name="easy_msg_switch_failed">Не удалось проверить подписку. Текущая сохранена.</string>
+    <string name="easy_choose_sub_title">Выберите подписку</string>
+    <string name="easy_choose_sub_text">Выберите подписку для работы.</string>
+    <!-- Home screen (#32) -->
+    <string name="easy_pick_server">Выбрать сервер</string>
+    <string name="easy_mode_auto_short">автовыбор</string>
+    <string name="easy_server_connected">Подключено · %1$s</string>
+    <string name="easy_server_next">Для следующего подключения · %1$s</string>
+    <string name="easy_auto_from_sub">Автовыбор из подписки</string>
+    <string name="easy_auto_connected">подключено: %1$s</string>
+    <string name="easy_server_live">подключено сейчас</string>
+    <string name="easy_traffic_left_of">Осталось %1$s из %2$s</string>
+    <string name="easy_updated_at">Обновлено %1$s</string>
+    <string name="easy_never_updated">Ещё не обновлялась</string>
+    <string name="easy_update_period">проверка примерно раз в %1$s</string>
+    <string name="easy_auto_update_off">автообновление выключено панелью</string>
+    <string name="easy_collapse">Свернуть</string>
+    <string name="easy_code_refresh_failed">Не удалось обновить код привязки. Попробуйте ещё раз.</string>
+    <!-- Owner cabinet (#33) -->
+    <string name="easy_group_account">Аккаунт</string>
+    <string name="easy_cabinet_title">Кабинет</string>
+    <string name="easy_cabinet_hint">Баланс, оплата и новости</string>
+    <string name="easy_cabinet_signed_out_title">Вход владельца</string>
+    <string name="easy_cabinet_signed_out_text">Баланс, оплата и новости — для владельца аккаунта ShpunApp.</string>
+    <string name="easy_cabinet_ended_title">Вход в кабинет закончился</string>
+    <string name="easy_cabinet_ended_text">Войдите ещё раз. Защита работает как прежде.</string>
+    <string name="easy_cabinet_loading">Загружаем…</string>
+    <string name="easy_cabinet_unavailable">Кабинет сейчас недоступен. Показаны последние данные.</string>
+    <string name="easy_cabinet_forecast">Ближайшая оплата</string>
+    <string name="easy_cabinet_forecast_unknown">Нет данных</string>
+    <string name="easy_cabinet_covered">Средств достаточно</string>
+    <string name="easy_cabinet_top_up">Пополнить на %1$s</string>
+    <string name="easy_cabinet_top_up_by">до %1$s</string>
+    <string name="easy_cabinet_news">Новости и сообщения</string>
+    <!-- #33 sign-in and #36 Flex names and devices -->
+    <string name="easy_cabinet_sign_in">Войти в кабинет</string>
+    <string name="easy_cabinet_sign_in_text">Подтвердите вход в ShpunApp — здесь появятся оплата, новости и подписки.</string>
+    <string name="easy_cabinet_denied">Вход отменён. Защита и подписки работают как прежде.</string>
+    <string name="easy_cabinet_code_expired">Подтверждение устарело. Войдите ещё раз.</string>
+    <string name="easy_cabinet_rate_limited">Слишком много попыток. Подождите минуту и попробуйте снова.</string>
+    <string name="easy_cabinet_signin_failed">Нет связи с кабинетом. Попробуйте ещё раз.</string>
+    <string name="easy_cabinet_sign_out">Выйти из кабинета</string>
+    <string name="easy_cabinet_sign_out_hint">Защита и подписки на телефоне останутся.</string>
+    <string name="easy_cabinet_signed_out_msg">Вы вышли из кабинета. Защита и подписки работают как прежде.</string>
+    <string name="easy_cabinet_subscriptions">Ваши подписки</string>
+    <string name="easy_cabinet_subs_unavailable">Список подписок сейчас недоступен.</string>
+    <string name="easy_cabinet_subs_stale">Список подписок не обновился. Показаны последние данные.</string>
+    <string name="easy_cabinet_subs_empty">Подписок Flex в аккаунте нет.</string>
+    <string name="easy_cabinet_plan_number">%1$s · № %2$s</string>
+    <string name="easy_cabinet_plan_unknown">Тариф</string>
+    <string name="easy_cabinet_paid_until_label">Оплачено до</string>
+    <string name="easy_cabinet_top_up_needed">Нужно пополнить</string>
+    <string name="easy_cabinet_amount">Сумма</string>
+    <string name="easy_cabinet_pay_by">Оплатить до</string>
+    <string name="easy_cabinet_next_payment">Следующая оплата</string>
+    <string name="easy_status_inactive">Не активна</string>
+    <string name="easy_cabinet_paid_until">Оплачено до %1$s</string>
+    <string name="easy_name_edit">Изменить название</string>
+    <string name="easy_name_title">Название подписки</string>
+    <string name="easy_name_hint">Тариф и номер останутся: %1$s · № %2$s. Пусто — название тарифа.</string>
+    <string name="easy_name_counter">%1$d из %2$d знаков</string>
+    <string name="easy_name_save">Сохранить</string>
+    <string name="easy_name_saved">Название сохранено.</string>
+    <string name="easy_name_too_long">Название длиннее 40 знаков.</string>
+    <string name="easy_name_conflict">Название уже изменили на другом устройстве. Показано новое.</string>
+    <string name="easy_name_invalid">Такое название не подходит.</string>
+    <string name="easy_name_failed">Не удалось сохранить название. Попробуйте позже.</string>
+    <string name="easy_devices_show">Устройства</string>
+    <string name="easy_devices_hide">Скрыть устройства</string>
+    <string name="easy_devices_count">Подключено устройств: %1$d</string>
+    <string name="easy_devices_count_limit">Подключено устройств: %1$d из %2$d</string>
+    <string name="easy_devices_empty">Нет подключённых устройств.</string>
+    <string name="easy_devices_unavailable">Список устройств сейчас недоступен.</string>
+    <string name="easy_devices_partial">Список может быть неполным.</string>
+    <string name="easy_devices_unknown_model">Устройство</string>
+    <string name="easy_prefs_title">Уведомления</string>
+    <string name="easy_prefs_news">Новости Shpun</string>
+    <string name="easy_prefs_renewal">Напоминания об оплате</string>
+    <string name="easy_prefs_failed">Не удалось сохранить настройку уведомлений.</string>
+    <string name="easy_prefs_hint">Важные сообщения о подписке приходят всегда.</string>
+    <!-- Home traffic of the mode in use (#37) -->
+    <string name="easy_traffic_mode_main">Основной</string>
+    <string name="easy_traffic_mode_mobile">Мобильный</string>
+    <string name="easy_traffic_mode_used">%1$s · Использовано %2$s из %3$s</string>
+    <string name="easy_traffic_mode_unlimited">%1$s · Безлимит</string>
+    <string name="easy_traffic_mode_unknown">%1$s · нет данных о трафике</string>
+    <string name="easy_traffic_used_only">Использовано %1$s</string>
+    <string name="easy_traffic_exhausted">Лимит исчерпан</string>
+    <string name="easy_traffic_percent">Использовано %1$d процентов лимита</string>
+</resources>

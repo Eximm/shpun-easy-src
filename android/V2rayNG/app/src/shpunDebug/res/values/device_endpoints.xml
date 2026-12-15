@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TEST STAND ONLY (debug builds, #28): Easy API of tests/backend/device-stand.mjs or a local ShpunApp,
+     reached through `adb reverse tcp:18443 tcp:18443` and `adb reverse tcp:18444 tcp:18444` on a phone or an
+     emulator. TLS with a test certificate for "localhost" installed as a user CA on the test device.
+     Release builds ship no endpoints until production ones are agreed (#11). -->
+<resources>
+    <string-array name="shpun_device_endpoints" translatable="false">
+        <item>https://localhost:18443/api/v1/easy</item>
+        <item>https://localhost:18444/api/v1/easy</item>
+    </string-array>
+    <!-- #33 pilot: test origin of the owner sign-in (stand tests/tools/easy_stand.mjs); never the production domain. -->
+    <string name="easy_account_origin" translatable="false">https://localhost:18443</string>
+</resources>

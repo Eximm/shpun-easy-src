@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #33 pilot (debug only): the owner sign-in callback of the test origin comes back to Shpun Easy.
+     The production domain is added only with Android App Links and the release certificate after a separate
+     agreement (contracts/account-api.md §2); no custom scheme. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <activity
+            android:name="online.shpyn.easy.ui.EasyMainActivity"
+            tools:node="merge">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="localhost"
+                    android:port="18443"
+                    android:path="/easy/callback" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

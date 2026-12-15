@@ -1,0 +1,178 @@
+package online.shpyn.easy.ui
+
+import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.v2ray.ang.R
+import kotlinx.coroutines.*
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import online.shpyn.easy.core.activation.ApkSigningBlock
+import online.shpyn.easy.core.update.Release
+import online.shpyn.easy.core.update.UpdatePolicy
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+
+private val client by lazy {
+    OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+        .callTimeout(5, TimeUnit.MINUTES).build()
+}
+private val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+private fun PackageInfo.code() = if (Build.VERSION.SDK_INT >= 28) longVersionCode else versionCode.toLong()
+private fun PackageInfo.cert(): String {
+    val signers = if (Build.VERSION.SDK_INT >= 28) signingInfo?.apkContentsSigners else signatures
+    return UpdatePolicy.hex(MessageDigest.getInstance("SHA-256").digest(requireNotNull(signers?.singleOrNull()).toByteArray()))
+}
+
+private class UpdateClient(private val activity: EasyMainActivity, private val origin: String) {
+    private val pm = activity.packageManager
+    private val prefs = activity.getSharedPreferences("easy-updates", 0)
+    private val current = pm.getPackageInfo(activity.packageName, flags)
+    private val keys by lazy { activity.resources.getStringArray(R.array.easy_update_keys).associate {
+        val (kid, hex) = it.split(":")
+        require(hex.matches(Regex("[0-9a-f]{64}")))
+        kid to hex.chunked(2).map { part -> part.toInt(16).toByte() }.toByteArray()
+    } }
+
+    fun checkNow(force: Boolean): Release? {
+        val cached = File(activity.cacheDir,"easy-update.apk")
+        if (cached.exists()) {
+            val installed = prefs.getLong("downloaded",0) in 1..current.code()
+            // An earlier updater did not record the version it staged.
+            if (installed || cached.lastModified() < current.lastUpdateTime) cached.delete()
+        }
+        val now = System.currentTimeMillis() / 1000
+        if (!force && now - prefs.getLong("checked", 0) in 0L until 21600L) return null
+        val request = Request.Builder().url("$origin/updates/stable/universal")
+            .header("Cache-Control","no-cache").build()
+        val release = client.newCall(request).execute().use { response ->
+            if (response.code == 204) {
+                prefs.edit().putLong("checked", now).apply()
+                return null
+            }
+            check(response.code == 200)
+            val source = requireNotNull(response.body).source()
+            check(!source.request(65537))
+            requireNotNull(UpdatePolicy.verify(source.readByteArray(), keys, origin, current.cert(), now,
+                prefs.getLong("sequence",0),prefs.getString("digest","").orEmpty()))
+        }
+        val available = release.available(current.code(), Build.VERSION.SDK_INT)
+        val edit = prefs.edit().putLong("sequence",release.sequence).putString("digest",release.digest)
+        if (!available) edit.putLong("checked",now)
+        check(edit.commit())
+        return release.takeIf { available }
+    }
+
+    fun later() {
+        prefs.edit().putLong("checked",System.currentTimeMillis()/1000).apply()
+    }
+
+    suspend fun prepare(release: Release): Uri {
+        val file = File(activity.cacheDir, "easy-update.apk")
+        val tmp = File.createTempFile("verified-", ".apk", activity.cacheDir)
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val request = Request.Builder().url(release.url).build()
+            client.newCall(request).execute().use { response ->
+                check(response.code == 200)
+                val body = requireNotNull(response.body)
+                check(body.contentLength() == release.size)
+                body.byteStream().use { input ->
+                    tmp.outputStream().use { out ->
+                        val buf = ByteArray(65536)
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val count = input.read(buf)
+                            if (count == -1) break
+                            digest.update(buf,0,count)
+                            out.write(buf,0,count)
+                        }
+                    }
+                }
+            }
+            check(tmp.length() == release.size && UpdatePolicy.hex(digest.digest()) == release.sha256)
+            check(ApkSigningBlock.readValue(tmp) == null)
+            val apk = requireNotNull(pm.getPackageArchiveInfo(tmp.path, flags))
+            check(apk.packageName == current.packageName && apk.cert() == current.cert())
+            check(apk.code() == release.version && apk.versionName == release.name)
+            check(apk.applicationInfo?.minSdkVersion?.toLong() == release.minSdk)
+            // A halt or replacement while downloading invalidates this download.
+            check(checkNow(true) == release)
+            check(tmp.renameTo(file))
+            prefs.edit().putLong("downloaded",release.version).apply()
+            return FileProvider.getUriForFile(activity, activity.packageName + ".cache", file)
+        } finally { tmp.delete() }
+    }
+}
+
+@Composable
+internal fun EasyMainActivity.UpdatePrompt(blocked: Boolean, request: Int) {
+    val origin = getString(R.string.easy_update_origin)
+    if (!origin.startsWith("https://") || resources.getStringArray(R.array.easy_update_keys).isEmpty()) return
+    val updater = remember { UpdateClient(this, origin) }
+    var offer by remember { mutableStateOf<Release?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var permission by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val install: () -> Unit = {
+        val next = offer
+        if (!busy && next != null) {
+            busy = true
+            scope.launch {
+                try {
+                    val uri = withContext(Dispatchers.IO) { updater.prepare(next) }
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    }
+                    offer = null
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { Toast.makeText(this@UpdatePrompt,R.string.easy_update_failed,Toast.LENGTH_LONG).show() }
+                finally { busy = false }
+            }
+        }
+    }
+    var consumed by remember { mutableIntStateOf(0) }
+    LaunchedEffect(updater, request) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (permission) {
+                permission = false
+                if (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) install()
+            } else if (!busy && offer == null) {
+                val manual = consumed != request
+                consumed = request
+                val result = withContext(Dispatchers.IO) { runCatching { updater.checkNow(manual) } }
+                offer = result.getOrNull()
+                if (manual && offer == null) Toast.makeText(this@UpdatePrompt,
+                    if (result.isSuccess) R.string.easy_update_none else R.string.easy_update_failed,
+                    Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val release = offer ?: return
+    if (blocked) return
+    AlertDialog(onDismissRequest = { if (!busy) { updater.later(); offer = null } },
+        title = { Text(getString(R.string.easy_update_available, release.name)) },
+        text = { Text(getString(if (busy) R.string.easy_update_wait else R.string.easy_update_body)) },
+        confirmButton = { TextButton(enabled = !busy, onClick = {
+            if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                permission = true
+                Toast.makeText(this,R.string.easy_update_permission,Toast.LENGTH_LONG).show()
+                runCatching { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName"))) }
+                    .onFailure { permission = false }
+            } else install()
+        }) { Text(getString(R.string.easy_update_install)) } },
+        dismissButton = { TextButton(enabled = !busy,onClick = { updater.later(); offer = null }) { Text(getString(R.string.easy_update_later)) } })
+}

@@ -1,9 +1,24 @@
 # Shpun Easy — source code
 
-This repository holds the GPL-3.0 corresponding source of every released version of the
-Shpun Easy Android application (a modified version of [v2rayNG](https://github.com/2dust/v2rayNG)).
+Corresponding source of the Shpun Easy Android application.
 
-Each release is published here automatically as a commit and a tag of the same name (`v…`),
-with build instructions in `SOURCE.md`. No release has been published yet.
+| | |
+|---|---|
+| Release ref | `c37d243` |
+| Commit | `c37d2437e043a6d6918f43bef638872adc65b34c` |
+| v2rayNG base | `2.4.6` |
+| AndroidLibXrayLite | `v26.12.11` (libv2ray.aar sha256 `228e169a49c44a7f49474c8eff900201c035f2e1abe16088dfeeaee491544d20`) |
+| Xray-core | `v26.11.9` |
+| hev-socks5-tunnel | `75dbc1e9ace6c70d3d1b94df7c283efe1de7effc` |
+| NDK | `30.0.16248370` |
 
-Исходный код каждой выпущенной версии приложения Shpun Easy публикуется здесь под лицензией GPL-3.0.
+## Build
+Requirements: JDK 21, Android SDK (platform android-37.1, build-tools 37.0.0), NDK 30.0.16248370, bash, git, curl.
+
+    bash tools/build-shpun.sh release   # or: debug
+
+The script fetches hev-socks5-tunnel at the pinned commit, builds it with the NDK, downloads
+libv2ray.aar for the pinned tag, verifies its SHA-256, runs unit tests and assembles the APK.
+Release signing keys are not part of the source; sign with your own key.
+
+Upstream changes are listed in `android/UPSTREAM.md`.

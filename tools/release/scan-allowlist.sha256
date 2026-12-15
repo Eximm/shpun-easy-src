@@ -1,0 +1,3 @@
+# Exact files allowed to contain secret-scan hits on purpose (published TEST material only).
+# Format: <sha256>  <path relative to repo root>. A changed file no longer matches and is scanned again.
+# Empty on purpose: nothing currently needs an exemption.

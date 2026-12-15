@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DEBUG ONLY: published TEST key (tests/contracts/activation/test-key.txt). Never in release. -->
+    <string-array name="shpun_activation_keys" translatable="false">
+        <item>test-2026-12:6a945f2b6c16c14ef0454070ad0a270d10cabde808c7e03c7d0bba6f801db4f0</item>
+    </string-array>
+</resources>

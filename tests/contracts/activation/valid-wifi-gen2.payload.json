@@ -1,0 +1,4 @@
+{"schema":"shpun-easy-activation/v1","payload_id":"p-test-bundle-1-2","bundle_id":"test-bundle-1",
+ "generation":2,"issued_at":1765670400,
+ "slots":{"wifi":{"sub_url":"https://sub.example.invalid/s/TEST-WIFI","title":"Shpun Wi-Fi","expire_at":5000}},"support":{"telegram":"https://t.me/example_support"},
+ "flags":{"offline_first_connect":true}}

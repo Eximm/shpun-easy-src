@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Trusted Ed25519 public keys for the embedded activation payload, "kid:hex(32 bytes)".
+      EMPTY in release builds until backend provides the production key (coordination/TASKS.md B-002).
+      Debug builds override this in src/shpunDebug with a published TEST key.
+    -->
+    <string-array name="shpun_activation_keys" translatable="false" />
+</resources>

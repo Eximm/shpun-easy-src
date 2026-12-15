@@ -1,0 +1,5 @@
+# TEST ONLY. Published on purpose. Ed25519, raw 32-byte keys, hex.
+kid=test-2026-12
+seed_sha256_of=shpun-easy TEST activation key - never use in production
+secret=5cdcef890912f7c8ee645588c3cff6ac526953b89e9b6487eab3f5f442794962
+public=6a945f2b6c16c14ef0454070ad0a270d10cabde808c7e03c7d0bba6f801db4f0

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SHPUN branding: dark window background for upstream screens (overrides values/themes.xml colours). -->
+<resources>
+    <color name="window_background_light">#FF0B0F17</color>
+    <color name="window_background_dark">#FF0B0F17</color>
+</resources>
