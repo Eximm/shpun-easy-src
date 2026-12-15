@@ -71,8 +71,8 @@ android {
         create("shpun") {
             dimension = "distribution"
             applicationId = "online.shpyn.easy"
-            versionCode = 16
-            versionName = "0.6.10-alpha"
+            versionCode = 17
+            versionName = "0.6.11-alpha"
         }
     }
 
