@@ -278,5 +278,5 @@
     <string name="easy_traffic_mode_unknown">%1$s · нет данных о трафике</string>
     <string name="easy_traffic_used_only">Использовано %1$s</string>
     <string name="easy_traffic_exhausted">Лимит исчерпан</string>
-    <string name="easy_traffic_percent">Использовано %1$d процентов лимита</string>
+    <string name="easy_traffic_percent">Использовано %1$d%% лимита</string>
 </resources>
