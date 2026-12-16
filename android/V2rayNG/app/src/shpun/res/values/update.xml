@@ -10,5 +10,7 @@
     <string name="easy_update_permission">Разрешите Shpun Easy устанавливать приложения и вернитесь сюда.</string>
     <string name="easy_update_failed">Обновление не проверено. Попробуйте позже.</string>
     <string name="easy_update_check">Проверить обновления приложения</string>
+    <string name="easy_update_channel">Обновления приложения</string>
+    <string name="easy_update_notice">Нажмите, чтобы обновить.</string>
     <string name="easy_update_none">У вас последняя версия.</string>
 </resources>

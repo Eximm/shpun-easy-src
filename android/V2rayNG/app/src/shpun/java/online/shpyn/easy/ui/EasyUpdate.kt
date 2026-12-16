@@ -37,13 +37,16 @@ private val client by lazy {
         .callTimeout(5, TimeUnit.MINUTES).build()
 }
 private val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+/** How often an open app looks for a new version by itself. */
+internal const val CHECK_EVERY_S = 21600L
+
 private fun PackageInfo.code() = if (Build.VERSION.SDK_INT >= 28) longVersionCode else versionCode.toLong()
 private fun PackageInfo.cert(): String {
     val signers = if (Build.VERSION.SDK_INT >= 28) signingInfo?.apkContentsSigners else signatures
     return UpdatePolicy.hex(MessageDigest.getInstance("SHA-256").digest(requireNotNull(signers?.singleOrNull()).toByteArray()))
 }
 
-private class UpdateClient(private val activity: EasyMainActivity, private val origin: String) {
+internal class UpdateClient(private val activity: android.content.Context, private val origin: String) {
     private val pm = activity.packageManager
     private val prefs = activity.getSharedPreferences("easy-updates", 0)
     private val current = pm.getPackageInfo(activity.packageName, flags)
@@ -61,19 +64,10 @@ private class UpdateClient(private val activity: EasyMainActivity, private val o
             if (installed || cached.lastModified() < current.lastUpdateTime) cached.delete()
         }
         val now = System.currentTimeMillis() / 1000
-        if (!force && now - prefs.getLong("checked", 0) in 0L until 21600L) return null
-        val request = Request.Builder().url("$origin/updates/stable/universal")
-            .header("Cache-Control","no-cache").build()
-        val release = client.newCall(request).execute().use { response ->
-            if (response.code == 204) {
-                prefs.edit().putLong("checked", now).apply()
-                return null
-            }
-            check(response.code == 200)
-            val source = requireNotNull(response.body).source()
-            check(!source.request(65537))
-            requireNotNull(UpdatePolicy.verify(source.readByteArray(), keys, origin, current.cert(), now,
-                prefs.getLong("sequence",0),prefs.getString("digest","").orEmpty()))
+        if (!force && now - prefs.getLong("checked", 0) in 0L until CHECK_EVERY_S) return null
+        val release = fetch(now) ?: run {
+            prefs.edit().putLong("checked", now).apply()
+            return null
         }
         val available = release.available(current.code(), Build.VERSION.SDK_INT)
         val edit = prefs.edit().putLong("sequence",release.sequence).putString("digest",release.digest)
@@ -81,6 +75,26 @@ private class UpdateClient(private val activity: EasyMainActivity, private val o
         check(edit.commit())
         return release.takeIf { available }
     }
+
+    /** Signed manifest, verified against the stored sequence; null when the server has no release (204). Writes nothing. */
+    private fun fetch(now: Long): Release? {
+        val request = Request.Builder().url("$origin/updates/stable/universal")
+            .header("Cache-Control","no-cache").build()
+        return client.newCall(request).execute().use { response ->
+            if (response.code == 204) return null
+            check(response.code == 200)
+            val source = requireNotNull(response.body).source()
+            check(!source.request(65537))
+            requireNotNull(UpdatePolicy.verify(source.readByteArray(), keys, origin, current.cert(), now,
+                prefs.getLong("sequence",0),prefs.getString("digest","").orEmpty()))
+        }
+    }
+
+    /**
+     * Background check (the worker, another process): the same verification, but it stores nothing in the
+     * updater's state, so the screen's own check stays the only writer. The install path verifies again.
+     */
+    fun peek(): Release? = fetch(System.currentTimeMillis() / 1000)?.takeIf { it.available(current.code(), Build.VERSION.SDK_INT) }
 
     fun later() {
         prefs.edit().putLong("checked",System.currentTimeMillis()/1000).apply()
@@ -165,6 +179,11 @@ internal fun EasyMainActivity.UpdatePrompt(blocked: Boolean, request: Int, onMes
                 val result = withContext(Dispatchers.IO) { runCatching { updater.checkNow(manual) } }
                 offer = result.getOrNull()
                 if (manual && offer == null) onMessage(if (result.isSuccess) R.string.easy_update_none else R.string.easy_update_failed)
+                // Left open for hours (a phone on a stand): look again now and then, without being asked.
+                while (offer == null) {
+                    delay(CHECK_EVERY_S * 1000)
+                    if (!busy) offer = withContext(Dispatchers.IO) { runCatching { updater.checkNow(false) }.getOrNull() }
+                }
             }
         }
     }

@@ -62,10 +62,13 @@ class EasyMainActivity : ComponentActivity() {
 
     /** Bumped when the app is reopened from the launcher icon or the VPN notification: show Home. */
     private val homeRequests = mutableIntStateOf(0)
+    // Opened from the "update available" notification: check at once, past the 6-hour pause.
+    private val updateFromNotice = mutableIntStateOf(0)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_MAIN) homeRequests.intValue++
+        if (intent.getBooleanExtra(EasyUpdateWorker.EXTRA_CHECK, false)) updateFromNotice.intValue++
         handleCallback(intent)
     }
 
@@ -82,6 +85,8 @@ class EasyMainActivity : ComponentActivity() {
         }
 
         if (savedInstanceState == null) handleCallback(intent)
+        if (savedInstanceState == null && intent.getBooleanExtra(EasyUpdateWorker.EXTRA_CHECK, false)) updateFromNotice.intValue++
+        EasyUpdateWorker.schedule(applicationContext)
 
         setContent {
             ShpunTheme {
@@ -109,6 +114,7 @@ class EasyMainActivity : ComponentActivity() {
                 }
                 PendingDialog(state, vm::confirmPending)
                 var updateRequest by rememberSaveable { mutableIntStateOf(0) }
+                LaunchedEffect(updateFromNotice.intValue) { if (updateFromNotice.intValue > 0) updateRequest++ }
                 UpdatePrompt(state.pending != null || state.busy, updateRequest, vm::showMessage)
                 // Swiped away or faded out: the screens' result message goes.
                 androidx.compose.runtime.CompositionLocalProvider(LocalNoticeDismiss provides { vm.clearMessage(); cabinet.clearMessage() }) {
