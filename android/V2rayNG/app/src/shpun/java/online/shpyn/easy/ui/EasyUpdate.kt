@@ -6,10 +6,17 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.widget.Toast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.*
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
@@ -118,13 +125,15 @@ private class UpdateClient(private val activity: EasyMainActivity, private val o
 }
 
 @Composable
-internal fun EasyMainActivity.UpdatePrompt(blocked: Boolean, request: Int) {
+internal fun EasyMainActivity.UpdatePrompt(blocked: Boolean, request: Int, onMessage: (Int) -> Unit) {
     val origin = getString(R.string.easy_update_origin)
     if (!origin.startsWith("https://") || resources.getStringArray(R.array.easy_update_keys).isEmpty()) return
     val updater = remember { UpdateClient(this, origin) }
     var offer by remember { mutableStateOf<Release?>(null) }
     var busy by remember { mutableStateOf(false) }
     var permission by remember { mutableStateOf(false) }
+    // Shown in the dialog once installs from Shpun Easy were asked for and are still not allowed.
+    var askedPermission by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val install: () -> Unit = {
         val next = offer
@@ -139,7 +148,7 @@ internal fun EasyMainActivity.UpdatePrompt(blocked: Boolean, request: Int) {
                     }
                     offer = null
                 } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { Toast.makeText(this@UpdatePrompt,R.string.easy_update_failed,Toast.LENGTH_LONG).show() }
+                catch (_: Exception) { offer = null; onMessage(R.string.easy_update_failed) }
                 finally { busy = false }
             }
         }
@@ -155,24 +164,30 @@ internal fun EasyMainActivity.UpdatePrompt(blocked: Boolean, request: Int) {
                 consumed = request
                 val result = withContext(Dispatchers.IO) { runCatching { updater.checkNow(manual) } }
                 offer = result.getOrNull()
-                if (manual && offer == null) Toast.makeText(this@UpdatePrompt,
-                    if (result.isSuccess) R.string.easy_update_none else R.string.easy_update_failed,
-                    Toast.LENGTH_SHORT).show()
+                if (manual && offer == null) onMessage(if (result.isSuccess) R.string.easy_update_none else R.string.easy_update_failed)
             }
         }
     }
     val release = offer ?: return
     if (blocked) return
-    AlertDialog(onDismissRequest = { if (!busy) { updater.later(); offer = null } },
-        title = { Text(getString(R.string.easy_update_available, release.name)) },
-        text = { Text(getString(if (busy) R.string.easy_update_wait else R.string.easy_update_body)) },
-        confirmButton = { TextButton(enabled = !busy, onClick = {
+    val close = { updater.later(); offer = null; askedPermission = false }
+    AlertDialog(onDismissRequest = { if (!busy) close() },
+        containerColor = Color(0xFF161B26),
+        title = { Text(getString(R.string.easy_update_available, release.name), fontSize = 22.sp, color = ShpunColors.Text, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Notice(getString(if (busy) R.string.easy_update_wait else R.string.easy_update_body), NoticeKind.INFO, announce = false)
+                if (askedPermission && !busy) Notice(getString(R.string.easy_update_permission), NoticeKind.WARNING)
+            }
+        },
+        confirmButton = { TextButton(enabled = !busy, modifier = Modifier.heightIn(min = 56.dp), onClick = {
             if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
                 permission = true
-                Toast.makeText(this,R.string.easy_update_permission,Toast.LENGTH_LONG).show()
+                askedPermission = true
                 runCatching { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName"))) }
                     .onFailure { permission = false }
             } else install()
-        }) { Text(getString(R.string.easy_update_install)) } },
-        dismissButton = { TextButton(enabled = !busy,onClick = { updater.later(); offer = null }) { Text(getString(R.string.easy_update_later)) } })
+        }) { Text(getString(R.string.easy_update_install), fontSize = 19.sp, color = ShpunColors.Ok, fontWeight = FontWeight.Bold) } },
+        dismissButton = { TextButton(enabled = !busy, modifier = Modifier.heightIn(min = 56.dp), onClick = close) {
+            Text(getString(R.string.easy_update_later), fontSize = 19.sp, color = ShpunColors.Text) } })
 }

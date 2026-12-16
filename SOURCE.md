@@ -5,7 +5,7 @@ Corresponding source of the Shpun Easy Android application.
 | | |
 |---|---|
 | Release ref | `HEAD` |
-| Commit | `f936749a237e071fda9eb3eba2e2203f40aad8ef` |
+| Commit | `c4a085445865958ad5c087f81fad4efc471ffb8a` |
 | v2rayNG base | `2.4.6` |
 | AndroidLibXrayLite | `v26.12.11` (libv2ray.aar sha256 `228e169a49c44a7f49474c8eff900201c035f2e1abe16088dfeeaee491544d20`) |
 | Xray-core | `v26.11.9` |

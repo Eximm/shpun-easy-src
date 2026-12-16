@@ -109,7 +109,7 @@ class EasyMainActivity : ComponentActivity() {
                 }
                 PendingDialog(state, vm::confirmPending)
                 var updateRequest by rememberSaveable { mutableIntStateOf(0) }
-                UpdatePrompt(state.pending != null || state.busy, updateRequest)
+                UpdatePrompt(state.pending != null || state.busy, updateRequest, vm::showMessage)
                 // Swiped away or faded out: the screens' result message goes.
                 androidx.compose.runtime.CompositionLocalProvider(LocalNoticeDismiss provides { vm.clearMessage(); cabinet.clearMessage() }) {
                 EasyShell(tab, onTab = { tab = it }) {

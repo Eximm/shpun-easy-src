@@ -215,6 +215,6 @@ fun messageKind(res: Int): NoticeKind = when (res) {
     in EasyUiState.SUCCESS_MESSAGES -> NoticeKind.SUCCESS
     R.string.easy_msg_vpn_denied, R.string.easy_msg_slot_occupied, R.string.easy_msg_slot_missing, R.string.easy_msg_bad_link,
     R.string.easy_msg_switch_failed -> NoticeKind.WARNING
-    R.string.easy_help_fallback, R.string.easy_msg_nothing_to_update -> NoticeKind.INFO
+    R.string.easy_help_fallback, R.string.easy_msg_nothing_to_update, R.string.easy_update_none -> NoticeKind.INFO
     else -> NoticeKind.ERROR
 }

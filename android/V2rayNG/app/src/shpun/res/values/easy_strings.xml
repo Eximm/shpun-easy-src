@@ -104,7 +104,7 @@
     <string name="easy_import_expired">Время вышло. Добавьте ещё раз.</string>
     <string name="easy_import_changed">Телефон обновился. Добавьте ещё раз.</string>
     <string name="easy_import_refused">Эту подписку сюда добавить нельзя.</string>
-    <string name="easy_import_unavailable">Не удалось проверить добавление. Откройте «Подписки» или попробуйте ещё раз.</string>
+    <string name="easy_import_unavailable">Не удалось проверить. Откройте «Подписки» или повторите.</string>
     <string name="easy_notice_close">Скрыть сообщение</string>
     <string name="easy_test_ping">Проверить пинг</string>
     <string name="easy_testing">Проверяем…</string>
@@ -152,7 +152,7 @@
          production domain with the release certificate, contracts/account-api.md §2). -->
     <string name="easy_account_origin" translatable="false"></string>
     <string name="easy_code_title">Код этого телефона</string>
-    <string name="easy_code_hint">Назовите код тому, кто помогает подключить подписку. Оставьте этот экран открытым.</string>
+    <string name="easy_code_hint">Назовите код помощнику и не закрывайте этот экран.</string>
     <string name="easy_code_send">Отправить код</string>
     <string name="easy_code_share_text">Код моего телефона для Shpun Easy: %1$s</string>
     <string name="easy_code_waiting">Код появится, когда телефон подключится к интернету.</string>
@@ -161,7 +161,7 @@
     <string name="easy_code_other_ways">Другие способы</string>
     <string name="easy_restore">Вернуть по коду</string>
     <string name="easy_confirm_title">Добавить подписку?</string>
-    <string name="easy_confirm_text">Запрос от %1$s. Подтвердите, только если вы сами попросили добавить подписку.</string>
+    <string name="easy_confirm_text">Запрос от %1$s. Подтвердите, только если сами просили.</string>
     <string name="easy_accept_start">Добавить и подключить</string>
     <string name="easy_confirm_accept">Добавить</string>
     <string name="easy_confirm_reject">Это не я</string>
