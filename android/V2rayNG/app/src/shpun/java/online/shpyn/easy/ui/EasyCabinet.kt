@@ -1,6 +1,9 @@
 package online.shpyn.easy.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
@@ -77,6 +80,7 @@ fun CabinetScreen(
     onPrefs: (NotificationPrefs) -> Unit,
     onSignOut: () -> Unit,
     onAddToPhone: ((Long) -> Unit)? = null,
+    onTopUp: (() -> Unit)? = null,
 ) {
     TopBar(stringResource(R.string.easy_cabinet_title), showLogo = false, onBack = onBack)
     // The result of an action stays in sight under the title, wherever in the list the action was.
@@ -87,22 +91,42 @@ fun CabinetScreen(
     ) {
         val signIn = if (ui.enabled) onSignIn else onOpenShpunApp
         val signInText = stringResource(if (ui.enabled) R.string.easy_cabinet_sign_in else R.string.easy_open_cabinet)
-        when (val state = ui.state) {
-            CabinetState.SignedOut -> InfoCard(
-                stringResource(R.string.easy_cabinet_signed_out_title),
-                stringResource(if (ui.enabled) R.string.easy_cabinet_sign_in_text else R.string.easy_cabinet_signed_out_text),
-                signInText, !ui.busy, signIn,
-            )
-            CabinetState.SessionEnded -> InfoCard(
-                stringResource(R.string.easy_cabinet_ended_title), stringResource(R.string.easy_cabinet_ended_text), signInText, !ui.busy, signIn,
-            )
-            CabinetState.Loading -> Notice(stringResource(R.string.easy_cabinet_loading), NoticeKind.INFO, announce = false)
-            is CabinetState.Unavailable -> {
-                Notice(stringResource(R.string.easy_cabinet_unavailable), NoticeKind.WARNING)
-                state.last?.let { ReadyContent(it) }
-                WideButton(stringResource(R.string.easy_update), enabled = !ui.busy, onClick = onRetry)
+        // One soft change between "sign in", "checking", "loading" and the data; instant with animations off.
+        val stage = when {
+            ui.signIn == SignInStep.CHECKING -> "checking"
+            ui.state is CabinetState.Loading -> "loading"
+            ui.state is CabinetState.SignedOut -> "out"
+            ui.state is CabinetState.SessionEnded -> "ended"
+            else -> "data"
+        }
+        Crossfade(stage, animationSpec = motion(220), label = "cabinet") { key ->
+            Column(Modifier.fillMaxWidth().animateContentSize(motion(220)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when (key) {
+                    "checking" -> ProgressCard(stringResource(R.string.easy_cabinet_checking), stringResource(R.string.easy_cabinet_checking_text))
+                    "loading" -> ProgressCard(stringResource(R.string.easy_cabinet_loading_title), stringResource(R.string.easy_cabinet_loading_text))
+                    "out" -> SignInCard(
+                        stringResource(R.string.easy_cabinet_signed_out_title),
+                        stringResource(if (ui.enabled) R.string.easy_cabinet_sign_in_text else R.string.easy_cabinet_signed_out_text),
+                        signInText, !ui.busy, signIn,
+                    )
+                    "ended" -> SignInCard(
+                        stringResource(R.string.easy_cabinet_ended_title), stringResource(R.string.easy_cabinet_ended_text), signInText, !ui.busy, signIn,
+                    )
+                    else -> when (val state = ui.state) {
+                        is CabinetState.Unavailable -> {
+                            Notice(stringResource(R.string.easy_cabinet_unavailable), NoticeKind.WARNING)
+                            BalanceCard(ui.balance, onTopUp)
+                            state.last?.let { ReadyContent(it) }
+                            WideButton(stringResource(R.string.easy_update), enabled = !ui.busy, onClick = onRetry)
+                        }
+                        is CabinetState.Ready -> {
+                            BalanceCard(ui.balance, onTopUp)
+                            ReadyContent(state)
+                        }
+                        else -> {}
+                    }
+                }
             }
-            is CabinetState.Ready -> ReadyContent(state)
         }
         if (ui.state is CabinetState.Ready || ui.state is CabinetState.Unavailable) {
             SubscriptionsBlock(ui, onRename, onDevices, onAddToPhone)
@@ -113,13 +137,72 @@ fun CabinetScreen(
     }
 }
 
+/** #45: the way in — a title, one short line in a frame and one button. */
 @Composable
-private fun InfoCard(title: String, text: String, action: String, enabled: Boolean, onAction: () -> Unit) {
-    Card {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, color = ShpunColors.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+private fun SignInCard(title: String, text: String, action: String, enabled: Boolean, onAction: () -> Unit) {
+    Card(border = ShpunColors.Accent2.copy(alpha = 0.40f)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(ShpunIcon.WALLET, strong = true)
+                Spacer(Modifier.width(14.dp))
+                Text(title, color = ShpunColors.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.weight(1f).semantics { heading() })
+            }
             Notice(text, NoticeKind.INFO, announce = false)
             WideButton(action, primary = true, enabled = enabled, onClick = onAction)
+        }
+    }
+}
+
+/** Visible progress: a spinner, or a still mark when the system turned animations off. */
+@Composable
+private fun ProgressCard(title: String, text: String) {
+    Card {
+        Row(
+            Modifier.fillMaxWidth().padding(18.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                if (motionMs(1) > 0) CircularProgressIndicator(Modifier.size(40.dp), color = ShpunColors.Accent2, strokeWidth = 4.dp)
+                else ShpunIconView(ShpunIcon.REFRESH, ShpunColors.Accent2, size = 32.dp)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, color = ShpunColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(text, color = ShpunColors.Muted, fontSize = 17.sp)
+            }
+        }
+    }
+}
+
+/**
+ * #45 balance with its currency sign. Zero and a debt are shown as they are; when the balance did not load the
+ * card says so and shows no number. Topping up opens ShpunApp; Easy has no payment screen.
+ */
+@Composable
+private fun BalanceCard(view: BalanceView, onTopUp: (() -> Unit)?) {
+    if (view == BalanceView.Hidden) return
+    val debt = (view as? BalanceView.Loaded)?.balance?.amount?.signum() == -1
+    Card(border = (if (debt) ShpunColors.Warn else ShpunColors.Accent2).copy(alpha = 0.40f)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(ShpunIcon.WALLET, if (debt) ShpunColors.Warn else ShpunColors.Accent2)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.easy_cabinet_balance), color = ShpunColors.Muted, fontSize = 17.sp)
+                    when (view) {
+                        is BalanceView.Loaded -> Text(formatMoney(view.balance.amount, view.balance.currency),
+                            color = if (debt) ShpunColors.Warn else ShpunColors.Text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        else -> Text(stringResource(R.string.easy_cabinet_balance_unknown), color = ShpunColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            when {
+                view == BalanceView.Unavailable -> Notice(stringResource(R.string.easy_cabinet_balance_unavailable), NoticeKind.WARNING, announce = false)
+                debt -> Notice(stringResource(R.string.easy_cabinet_balance_debt), NoticeKind.WARNING, announce = false)
+            }
+            onTopUp?.let { WideButton(stringResource(R.string.easy_cabinet_top_up_button), primary = debt, onClick = it) }
         }
     }
 }
@@ -128,7 +211,15 @@ private fun InfoCard(title: String, text: String, action: String, enabled: Boole
 private fun ReadyContent(state: CabinetState.Ready) {
     ForecastCard(state.forecast)
     if (state.news.isNotEmpty()) {
-        SectionTitle(stringResource(R.string.easy_cabinet_news))
+        val fresh = state.news.count { it.unread }
+        // Wraps under the title with a large font instead of squeezing the counter.
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SectionTitle(stringResource(R.string.easy_cabinet_news))
+            if (fresh > 0) StatusChip(androidx.compose.ui.res.pluralStringResource(R.plurals.easy_cabinet_news_new, fresh, fresh), ShpunColors.Accent2, dot = true)
+        }
         state.news.forEach { NewsCard(it) }
     }
 }
@@ -337,16 +428,20 @@ private fun ForecastCard(f: Forecast) {
 @Composable
 private fun NewsCard(item: NewsItem) {
     val shape = RoundedCornerShape(18.dp)
+    val accent = if (item.unread) ShpunColors.Accent2 else ShpunColors.Info
     Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape).background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, ShpunColors.Info.copy(alpha = 0.35f), shape),
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape).background(Color.White.copy(alpha = if (item.unread) 0.08f else 0.05f))
+            .border(1.dp, accent.copy(alpha = if (item.unread) 0.60f else 0.35f), shape),
     ) {
-        Box(Modifier.width(5.dp).fillMaxHeight().background(ShpunColors.Info))
+        Box(Modifier.width(5.dp).fillMaxHeight().background(accent))
         Row(Modifier.padding(14.dp)) {
             IconBadge(ShpunIcon.NEWS, ShpunColors.Info, size = 44)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                StatusChip(SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(item.ts * 1000)), ShpunColors.Info, dot = false)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (item.unread) StatusChip(stringResource(R.string.easy_cabinet_news_unread), ShpunColors.Accent2, dot = true)
+                    StatusChip(SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(item.ts * 1000)), ShpunColors.Info, dot = false)
+                }
                 if (item.title.isNotBlank()) Text(item.title, color = ShpunColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 if (item.message.isNotBlank()) Text(item.message, color = ShpunColors.Text, fontSize = 17.sp)
             }
@@ -355,13 +450,16 @@ private fun NewsCard(item: NewsItem) {
 }
 
 /** "300 ₽", "149,90 ₽": exact amount, no rounding up or down beyond the server's two decimals. */
-internal fun formatMoney(f: Forecast.TopUp): String {
+internal fun formatMoney(f: Forecast.TopUp): String = formatMoney(f.amount, f.currency)
+
+/** "0 ₽", "1 200 ₽", "−150,50 ₽": a debt keeps a real minus sign, which TalkBack reads as "минус". */
+internal fun formatMoney(value: java.math.BigDecimal, currency: String): String {
     val ru = Locale.forLanguageTag("ru-RU")
-    val amount = f.amount.setScale(2, RoundingMode.UNNECESSARY.takeIf { f.amount.scale() <= 2 } ?: RoundingMode.HALF_UP)
+    val amount = value.abs().setScale(2, RoundingMode.UNNECESSARY.takeIf { value.scale() <= 2 } ?: RoundingMode.HALF_UP)
     val pattern = if (amount.stripTrailingZeros().scale() <= 0) "#,##0" else "#,##0.00"
     val number = DecimalFormat(pattern, DecimalFormatSymbols(ru)).format(amount)
-    val symbol = runCatching { Currency.getInstance(f.currency).getSymbol(ru) }.getOrDefault(f.currency)
-    return "$number $symbol"
+    val symbol = runCatching { Currency.getInstance(currency).getSymbol(ru) }.getOrDefault(currency)
+    return (if (value.signum() < 0) "\u2212" else "") + "$number $symbol"
 }
 
 /** "2027-01-05" or "2027-01-05 11:00:00" -> "05.01.2027". */

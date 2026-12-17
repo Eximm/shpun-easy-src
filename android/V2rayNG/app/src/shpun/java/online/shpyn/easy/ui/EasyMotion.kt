@@ -14,8 +14,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * #38: short, single-shot motion (150–250 ms) for opening a form, changing mode or server, filling a bar and
- * button feedback. Nothing loops. When the system turns animations off (animator scale 0, an accessibility
+ * #38: short motion (150–600 ms) for opening a form, changing mode or server, filling a bar and button feedback.
+ * The 2026-12 redesign adds a few quiet loops (connecting ring, logo shine and charge, traffic bar shine). When the system turns animations off (animator scale 0, an accessibility
  * setting) every duration is 0, so changes appear at once.
  */
 @Composable
@@ -29,6 +29,17 @@ internal fun motionMs(ms: Int): Int {
 
 @Composable
 internal fun <T> motion(ms: Int): androidx.compose.animation.core.FiniteAnimationSpec<T> = tween(motionMs(ms), easing = FastOutSlowInEasing)
+
+/** Cards appear one after another on opening a screen: rise 10 dp and fade in, [index] × 60 ms later. */
+@Composable
+internal fun Modifier.riseIn(index: Int): Modifier {
+    val ms = motionMs(520)
+    val p = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (ms == 0) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (ms > 0) { kotlinx.coroutines.delay(60L * index); p.animateTo(1f, tween(ms, easing = FastOutSlowInEasing)) }
+    }
+    return graphicsLayer { alpha = p.value; translationY = (1f - p.value) * 10f * density }
+}
 
 /** Slight press-down feedback for a large button; [source] is the one passed to its clickable. */
 @Composable

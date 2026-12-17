@@ -25,6 +25,7 @@ object EasyGate : SubscriptionResponseGate.Gate {
         val slot = EasyStore.slotOfGuid(subId) ?: return null // not a Shpun slot: upstream behaviour
         val rejection = SubscriptionResponseValidator.check({ headers?.get(it) }, body)
         EasyStore.setLastRejection(slot, rejection)
+        if (rejection == null) EasyRouting.onResponse(subId, { headers?.get(it) }, body) // #4
         return rejection?.code
     }
 
@@ -100,6 +101,7 @@ object EasyGate : SubscriptionResponseGate.Gate {
         EasyStore.setLastRejection(slot, null)
         // Panel data of the accepted response, primary or backup address alike (#29).
         EasyStore.recordPanelMeta(slot, staged = subId != slot.subscriptionGuid, PanelMeta.parse { headers?.get(it) })
+        EasyRouting.onAccepted(subId, slot) // #4: the panel's routing profile
         val minutes = SubscriptionResponseValidator.updateIntervalMinutes { headers?.get(it) } ?: return
         // Only the live slot owns a schedule; a staged interval is applied when the staging becomes live.
         if (subId != slot.subscriptionGuid) {

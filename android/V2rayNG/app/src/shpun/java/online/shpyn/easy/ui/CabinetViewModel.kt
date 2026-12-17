@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import online.shpyn.easy.EasyAccount
+import online.shpyn.easy.core.account.Balance
 import online.shpyn.easy.core.account.CabinetState
 import online.shpyn.easy.core.account.DeviceList
 import online.shpyn.easy.core.account.DisplayName
@@ -28,6 +29,16 @@ sealed class DevicesView {
     data object Unavailable : DevicesView()
 }
 
+/** #45: where the sign-in is. BROWSER: the consent page is open; CHECKING: the callback is being redeemed. */
+enum class SignInStep { IDLE, BROWSER, CHECKING }
+
+/** #45 balance: HIDDEN until the server offers it (404), never a made-up zero. */
+sealed class BalanceView {
+    data object Hidden : BalanceView()
+    data class Loaded(val balance: Balance) : BalanceView()
+    data object Unavailable : BalanceView()
+}
+
 /**
  * #33/#36 owner cabinet. All owner data lives only here, in memory: sign-out, a revoked or expired session
  * and any 401 drop it at once. Nothing here touches the VPN or the subscriptions on the phone.
@@ -40,6 +51,8 @@ data class CabinetUi(
     val devices: Map<Long, DevicesView> = emptyMap(),
     val prefs: NotificationPrefs? = null,
     val busy: Boolean = false,
+    val signIn: SignInStep = SignInStep.IDLE,
+    val balance: BalanceView = BalanceView.Hidden,
     val messageRes: Int? = null,
     val messageKind: NoticeKind = NoticeKind.SUCCESS,
 )
@@ -53,16 +66,28 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
         CabinetUi(enabled = _ui.value.enabled, state = state, messageRes = message, messageKind = kind)
 
     /** The page to open in the browser, or null when this build has no sign-in. */
-    fun beginSignIn(): String? = EasyAccount.begin(getApplication())
+    fun beginSignIn(): String? = EasyAccount.begin(getApplication())?.also {
+        _ui.update { u -> u.copy(signIn = SignInStep.BROWSER, messageRes = null) }
+    }
+
+    /**
+     * The app is in front again. Still BROWSER means no callback came: the owner closed the page or pressed
+     * "Back". The started sign-in is dropped and the one button is shown again with a short reason.
+     */
+    fun onResumed() {
+        if (_ui.value.signIn != SignInStep.BROWSER) return
+        EasyAccount.cancelPending()
+        _ui.update { it.copy(signIn = SignInStep.IDLE, messageRes = R.string.easy_cabinet_not_finished, messageKind = NoticeKind.INFO) }
+    }
 
     fun completeSignIn(uri: String) {
+        _ui.update { it.copy(busy = true, signIn = SignInStep.CHECKING, messageRes = null) }
         viewModelScope.launch {
-            _ui.update { it.copy(busy = true, messageRes = null) }
             val outcome = withContext(Dispatchers.IO) { EasyAccount.complete(getApplication(), uri) }
             when (outcome) {
-                EasyAccount.Outcome.SIGNED_IN -> { _ui.update { it.copy(busy = false) }; refresh() }
+                EasyAccount.Outcome.SIGNED_IN -> { _ui.update { it.copy(busy = false, signIn = SignInStep.IDLE) }; refresh() }
                 EasyAccount.Outcome.DENIED -> _ui.value = signedOutUi(CabinetState.SignedOut, R.string.easy_cabinet_denied, NoticeKind.INFO)
-                EasyAccount.Outcome.IGNORED -> _ui.update { it.copy(busy = false) } // a stale or foreign callback: nothing happens
+                EasyAccount.Outcome.IGNORED -> _ui.update { it.copy(busy = false, signIn = SignInStep.IDLE) } // a stale or foreign callback: nothing happens
                 EasyAccount.Outcome.EXPIRED_CODE -> _ui.value = signedOutUi(CabinetState.SignedOut, R.string.easy_cabinet_code_expired, NoticeKind.WARNING)
                 EasyAccount.Outcome.RATE_LIMITED -> _ui.value = signedOutUi(CabinetState.SignedOut, R.string.easy_cabinet_rate_limited, NoticeKind.WARNING)
                 EasyAccount.Outcome.UNAVAILABLE -> _ui.value = signedOutUi(CabinetState.SignedOut, R.string.easy_cabinet_signin_failed, NoticeKind.ERROR)
@@ -80,23 +105,29 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
             val before = _ui.value.state
             _ui.update { it.copy(state = if (before is CabinetState.Ready) before else CabinetState.Loading, busy = true, messageRes = null) }
             val app = getApplication<Application>()
-            val (f, n, s, p) = withContext(Dispatchers.IO) {
-                val f = async { EasyAccount.call(app, "GET", "/forecast") }
-                val n = async { EasyAccount.call(app, "GET", "/news") }
-                val s = async { EasyAccount.call(app, "GET", "/subscriptions") }
-                val p = async { EasyAccount.call(app, "GET", "/notifications") }
-                listOf(f.await(), n.await(), s.await(), p.await())
+            val all = withContext(Dispatchers.IO) {
+                listOf("/forecast", "/news", "/subscriptions", "/notifications", "/balance")
+                    .map { path -> async { EasyAccount.call(app, "GET", path) } }.map { it.await() }
             }
-            if (listOf(f, n, s, p).any { it.code == 401 }) return@launch ended()
+            val (f, n, s, p) = all
+            val b = all[4]
+            if (all.any { it.code == 401 }) return@launch ended()
+            val balance = when (b.code) {
+                404 -> BalanceView.Hidden // not offered by this server yet
+                200 -> Balance.parse(b.body)?.let { BalanceView.Loaded(it) } ?: BalanceView.Unavailable
+                else -> BalanceView.Unavailable
+            }
             val news = if (n.code == 200) NewsPage.parse(n.body) else null
-            val state = if (f.code == 200 && news != null) CabinetState.Ready(Forecast.parse(f.body), news.items, news.next)
-                else CabinetState.afterResponse(f.code.takeIf { it != 200 } ?: n.code ?: 503, before) ?: CabinetState.Unavailable(before as? CabinetState.Ready)
+            // A failed forecast alone must not hide news and balance (#45): the forecast card says "unknown".
+            val forecast = if (f.code == 200) Forecast.parse(f.body) else Forecast.Unknown
+            val state = if (news != null && f.code != 401) CabinetState.Ready(forecast, news.items, news.next)
+                else CabinetState.afterResponse(n.code ?: 503, before) ?: CabinetState.Unavailable(before as? CabinetState.Ready)
             val subs = if (s.code == 200) FlexSubscription.parseList(s.body) else null
             _ui.update {
-                it.copy(state = state, busy = false, subscriptions = subs ?: it.subscriptions, subscriptionsError = subs == null,
+                it.copy(state = state, busy = false, balance = balance, subscriptions = subs ?: it.subscriptions, subscriptionsError = subs == null,
                     prefs = (if (p.code == 200) NotificationPrefs.parse(p.body) else null) ?: it.prefs)
             }
-            (state as? CabinetState.Ready)?.news?.let { markOpened(it.map { i -> i.id }) }
+            (state as? CabinetState.Ready)?.news?.let { markOpened(it.filter { i -> i.unread }.map { i -> i.id }) } // read ones are never reported again
         }
     }
 

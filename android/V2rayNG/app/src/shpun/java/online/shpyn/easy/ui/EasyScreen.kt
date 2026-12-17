@@ -71,7 +71,26 @@ object ShpunColors {
     val Info = Color(0xFF60A5FA)
     val Text = Color(0xEBFFFFFF)
     val Muted = Color(0xC0FFFFFF) // >= 0.75 alpha: readable for elderly users
+
+    // 2026-12 redesign (docs/design/2026-12-16-easy-redesign-mockup.html): deeper base, two surface tones,
+    // violet-tinted frames and the gradient of the app icon.
+    val Base = Color(0xFF070C16)
+    val S1 = Color(0xFF111A2A)
+    val S2 = Color(0xFF182337)
+    val Line = Color(0x2B9696FF)
+    val LineStrong = Color(0x61A096FF)
+    val OkSoft = Color(0xFFA3F0CB)
+    val BrandViolet = Color(0xFFC04DFF)
+    val BrandBlue = Color(0xFF5C5CFF)
+    val BrandCyan = Color(0xFF33D1FF)
+    val Live = Color(0xFF3CC8E8)
+    val Green = Color(0xFF3DDC97)
 }
+
+/** The icon's gradient: violet → blue → cyan. */
+val BrandBrush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(ShpunColors.BrandViolet, ShpunColors.BrandBlue, ShpunColors.BrandCyan))
+val BrandDeepBrush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF7B3FE4), Color(0xFF3F53E6)))
+val BrandTintBrush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(ShpunColors.BrandViolet.copy(alpha = 0.22f), ShpunColors.BrandCyan.copy(alpha = 0.14f)))
 
 @Composable
 fun ShpunTheme(content: @Composable () -> Unit) {
@@ -79,7 +98,7 @@ fun ShpunTheme(content: @Composable () -> Unit) {
         colorScheme = darkColorScheme(
             primary = ShpunColors.Accent,
             secondary = ShpunColors.Accent2,
-            background = ShpunColors.Bg,
+            background = ShpunColors.Base,
             surface = ShpunColors.Surface,
             onPrimary = Color.White,
             onBackground = ShpunColors.Text,

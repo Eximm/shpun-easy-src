@@ -71,8 +71,8 @@ android {
         create("shpun") {
             dimension = "distribution"
             applicationId = "online.shpyn.easy"
-            versionCode = 19
-            versionName = "0.6.13-alpha"
+            versionCode = 20
+            versionName = "0.6.14-alpha"
         }
     }
 
@@ -142,6 +142,11 @@ androidComponents {
         val isFdroid = variant.productFlavors.any { it.first == "distribution" && it.second == "fdroid" }
         // SHPUN-PATCH: Shpun Easy keeps its own version code range and file names
         val isShpun = variant.productFlavors.any { it.first == "distribution" && it.second == "shpun" }
+        // SHPUN-PATCH (#4): routing comes from the panel's profile with its own geo files. Upstream's bundled
+        // geoip/geosite (~28 MB, China-oriented) and its routing presets are not shipped in Shpun Easy.
+        if (isShpun) variant.androidResources.ignoreAssetsPatterns.addAll(
+            "geoip.dat", "geosite.dat", "geoip-only-cn-private.dat", "custom_routing_*"
+        )
         val distribution = if (isFdroid) "F-Droid" else "Play Store"
         checkNotNull(variant.buildConfigFields) { "BuildConfig must be enabled for ${variant.name}" }.put(
             "DISTRIBUTION",

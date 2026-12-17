@@ -37,7 +37,9 @@ data class TokenGrant(val session: String, val expiresInSec: Long)
 
 object OwnerAuth {
     const val CLIENT_ID = "shpun-easy"
-    const val MAX_LIFETIME_SEC = 604_800L
+    /** Owner asked for the longest session (#45): one year, the ShpunApp web session limit. */
+    const val MAX_LIFETIME_SEC = 31_536_000L
+    const val MAX_AGE_HEADER = "X-Easy-Session-Max-Age"
     private val TOKEN = Regex("^[A-Za-z0-9_-]{43}$")
 
     fun callback(origin: String) = "$origin/easy/callback"

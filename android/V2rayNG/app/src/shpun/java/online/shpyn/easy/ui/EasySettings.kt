@@ -20,9 +20,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -80,6 +82,29 @@ private fun SettingsRow(icon: ShpunIcon, title: String, subtitle: String? = null
     }
 }
 
+/** #4: an on/off setting; the whole row toggles, as a switch for TalkBack. */
+@Composable
+private fun SwitchRow(title: String, subtitle: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(ShpunColors.Accent.copy(alpha = 0.13f))
+                .border(1.dp, ShpunColors.Accent.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) { ShpunIconView(ShpunIcon.LIST, ShpunColors.Accent, 24.dp) }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = ShpunColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = ShpunColors.Muted, fontSize = 16.sp)
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(checked = on, onCheckedChange = null)
+    }
+}
+
 @Composable
 private fun RowDivider() = Box(Modifier.fillMaxWidth().padding(start = 74.dp).height(1.dp).background(Color.White.copy(alpha = 0.07f)))
 
@@ -122,7 +147,7 @@ fun SettingsScreen(
         Card {
             SettingsRow(ShpunIcon.CHAT, stringResource(R.string.easy_support), stringResource(R.string.easy_support_hint), tint = ShpunColors.Ok, onClick = onSupport)
             RowDivider()
-            SettingsRow(ShpunIcon.SLIDERS, stringResource(R.string.easy_advanced), stringResource(R.string.easy_advanced_hint), tint = ShpunColors.Accent, onClick = onAdvanced)
+            SettingsRow(ShpunIcon.SLIDERS, stringResource(R.string.easy_advanced_settings), stringResource(R.string.easy_advanced_settings_hint), tint = ShpunColors.Accent, onClick = onAdvanced)
         }
         GroupTitle(stringResource(R.string.easy_group_about))
         Card {
@@ -136,6 +161,33 @@ fun SettingsScreen(
         }
         Text(stringResource(R.string.easy_version, BuildConfig.VERSION_NAME), color = ShpunColors.Muted, fontSize = 16.sp,
             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), textAlign = TextAlign.Center)
+    }
+}
+
+// ------------------------------------------------------------------ Advanced
+
+/** "Расширенные настройки": things an ordinary user never needs. Shpun routing (#4) and the v2rayNG screens. */
+@Composable
+fun AdvancedScreen(state: EasyUiState, onBack: () -> Unit, onRouting: (Boolean) -> Unit, onV2rayNg: () -> Unit) {
+    TopBar(stringResource(R.string.easy_advanced_settings), showLogo = false, onBack = onBack)
+    state.messageRes?.let { res ->
+        LiveNotice(stringResource(res, state.messageSlot?.let { slotName(it) } ?: ""), messageKind(res), Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
+    }
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Notice(stringResource(R.string.easy_advanced_warning), NoticeKind.WARNING, announce = false)
+        GroupTitle(stringResource(R.string.easy_group_routing))
+        Card {
+            SwitchRow(stringResource(R.string.easy_routing), stringResource(if (state.routingOn) R.string.easy_routing_on_hint else R.string.easy_routing_off_hint),
+                state.routingOn, onRouting)
+        }
+        GroupTitle(stringResource(R.string.easy_group_expert))
+        Card {
+            SettingsRow(ShpunIcon.CODE, stringResource(R.string.easy_advanced), stringResource(R.string.easy_advanced_hint), tint = ShpunColors.Accent, onClick = onV2rayNg)
+        }
+        Spacer(Modifier.height(16.dp))
     }
 }
 

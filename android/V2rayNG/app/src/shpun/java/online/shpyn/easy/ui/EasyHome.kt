@@ -19,6 +19,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -62,92 +69,142 @@ import java.util.Date
 import java.util.Locale
 
 /** Main-screen tabs of A-018 variant A (Happ-like layout, Shpun look). */
-enum class EasyTab { HOME, SERVERS, SETTINGS, SUBSCRIPTIONS, CABINET }
+enum class EasyTab { HOME, SERVERS, SETTINGS, SUBSCRIPTIONS, CABINET, ADVANCED }
 
-internal val CardShape = RoundedCornerShape(18.dp)
-internal val CardBrush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.035f)))
-internal val CardBorder = Color.White.copy(alpha = 0.12f)
+internal val CardShape = RoundedCornerShape(22.dp)
+internal val CardBrush = Brush.verticalGradient(listOf(ShpunColors.S2, ShpunColors.S1))
+internal val CardBorder = ShpunColors.Line
 internal val AccentBrush = Brush.linearGradient(listOf(ShpunColors.Accent, ShpunColors.Accent2))
 internal val OnAccent = Color(0xFF050A14)
 
-/** Background of ShpunApp: dark base with violet and cyan glows. */
+/**
+ * Background of the redesign: deep base, violet glow top-left, cyan bottom-right and a few still sparkles as on
+ * the app icon. When protected a green glow fades in from the top.
+ */
 @Composable
-fun ShpunBackground(content: @Composable ColumnScope.() -> Unit) {
+fun ShpunBackground(protected: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val green by androidx.compose.animation.core.animateFloatAsState(if (protected) 1f else 0f, motion(600), label = "bg")
     Column(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF070A10), ShpunColors.Bg)))
-            .background(Brush.radialGradient(listOf(ShpunColors.Accent.copy(alpha = 0.20f), Color.Transparent), radius = 900f, center = androidx.compose.ui.geometry.Offset(900f, -60f)))
-            .background(Brush.radialGradient(listOf(ShpunColors.Accent2.copy(alpha = 0.12f), Color.Transparent), radius = 700f, center = androidx.compose.ui.geometry.Offset(40f, 0f))),
+            .background(ShpunColors.Base)
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                drawRect(Brush.radialGradient(listOf(ShpunColors.BrandViolet.copy(alpha = 0.20f - 0.06f * green), Color.Transparent),
+                    center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = w * 0.95f))
+                drawRect(Brush.radialGradient(listOf(ShpunColors.BrandCyan.copy(alpha = 0.12f * (1f - green)), Color.Transparent),
+                    center = androidx.compose.ui.geometry.Offset(w, h), radius = w * 0.95f))
+                if (green > 0f) drawRect(Brush.radialGradient(listOf(ShpunColors.Green.copy(alpha = 0.18f * green), Color.Transparent),
+                    center = androidx.compose.ui.geometry.Offset(w / 2, -h * 0.08f), radius = w * 0.9f))
+                Sparkles.forEach { (x, y, r, c) -> drawCircle(c, r * density, androidx.compose.ui.geometry.Offset(w * x, h * y)) }
+            },
         content = content,
     )
 }
 
+private data class Sparkle(val x: Float, val y: Float, val r: Float, val c: Color)
+private val Sparkles = listOf(
+    Sparkle(0.18f, 0.22f, 1.1f, Color.White.copy(alpha = 0.45f)),
+    Sparkle(0.82f, 0.14f, 0.9f, Color(0x99B4DCFF)),
+    Sparkle(0.70f, 0.48f, 0.9f, Color(0x73DCBEFF)),
+    Sparkle(0.12f, 0.63f, 1.1f, Color(0x7396E6FF)),
+    Sparkle(0.90f, 0.76f, 0.9f, Color.White.copy(alpha = 0.35f)),
+)
+
 @Composable
-fun EasyShell(tab: EasyTab, onTab: (EasyTab) -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    ShpunBackground {
+fun EasyShell(tab: EasyTab, onTab: (EasyTab) -> Unit, protected: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    ShpunBackground(protected) {
         Column(Modifier.weight(1f).fillMaxWidth().statusBarsPadding(), content = content)
         NavBar(tab, onTab)
     }
 }
 
+/** Floating bottom menu; the tinted plate slides to the chosen tab. */
 @Composable
 private fun NavBar(tab: EasyTab, onTab: (EasyTab) -> Unit) {
-    Row(
+    val tabs = listOf(
+        Triple(EasyTab.HOME, ShpunIcon.HOME, R.string.easy_nav_home),
+        Triple(EasyTab.SERVERS, ShpunIcon.LIST, R.string.easy_nav_servers),
+        Triple(EasyTab.SETTINGS, ShpunIcon.GEAR, R.string.easy_settings),
+    )
+    val index = when (tab) {
+        EasyTab.HOME -> 0
+        EasyTab.SERVERS -> 1
+        else -> 2
+    }
+    val shape = RoundedCornerShape(26.dp)
+    BoxWithConstraints(
         Modifier
-            .fillMaxWidth()
-            .background(Color(0xD9070A10))
-            .border(BorderStroke(1.dp, CardBorder))
             .navigationBarsPadding()
-            .heightIn(min = 76.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp)
+            .fillMaxWidth()
+            .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(Color(0xF0182337))
+            .border(1.dp, CardBorder, shape)
+            .padding(6.dp),
     ) {
-        listOf(
-            Triple(EasyTab.HOME, ShpunIcon.HOME, R.string.easy_nav_home),
-            Triple(EasyTab.SERVERS, ShpunIcon.LIST, R.string.easy_nav_servers),
-            Triple(EasyTab.SETTINGS, ShpunIcon.GEAR, R.string.easy_settings),
-        ).forEach { (t, icon, label) ->
-            val on = t == tab || (t == EasyTab.SETTINGS && tab == EasyTab.SUBSCRIPTIONS)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 76.dp)
-                    .clickable(role = Role.Tab) { onTab(t) }
-                    .semantics { selected = on }
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                ShpunIconView(icon, if (on) ShpunColors.Accent2 else ShpunColors.Muted, 28.dp)
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(label), fontSize = 16.sp, color = if (on) ShpunColors.Text else ShpunColors.Muted,
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+        val cell = maxWidth / 3
+        val x by androidx.compose.animation.core.animateDpAsState(cell * index, motion(380), label = "nav")
+        Box(
+            Modifier.offset(x = x).width(cell).height(64.dp).clip(RoundedCornerShape(20.dp)).background(BrandTintBrush)
+                .border(1.dp, ShpunColors.LineStrong, RoundedCornerShape(20.dp)),
+        )
+        Row(Modifier.fillMaxWidth()) {
+            tabs.forEach { (t, icon, label) ->
+                val on = tabs.indexOfFirst { it.first == t } == index
+                val tint by androidx.compose.animation.animateColorAsState(if (on) Color(0xFFEDE6FF) else ShpunColors.Muted, motion(300), label = "navc")
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .height(64.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable(role = Role.Tab) { onTab(t) }
+                        .semantics { selected = on },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    ShpunIconView(icon, tint, 26.dp)
+                    Spacer(Modifier.height(3.dp))
+                    Text(stringResource(label), fontSize = 15.sp, color = tint, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
             }
         }
     }
 }
 
 @Composable
-internal fun TopBar(title: String, showLogo: Boolean, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun TopBar(title: String, showLogo: Boolean, onBack: (() -> Unit)? = null, logo: LogoState? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         onBack?.let { IconButton(ShpunIcon.BACK, stringResource(R.string.easy_back), it); Spacer(Modifier.width(10.dp)) }
-        if (showLogo) {
-            Image(painterResource(R.drawable.shpun_shield), null, Modifier.size(32.dp))
-            Spacer(Modifier.width(8.dp))
+        if (logo != null) {
+            BrandLogo(logo)
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f)) { BrandTitle() }
+        } else {
+            if (showLogo) {
+                Image(painterResource(R.drawable.shpun_shield), null, Modifier.size(32.dp))
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(title, Modifier.weight(1f), color = ShpunColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(title, Modifier.weight(1f), color = ShpunColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
     }
 }
 
 @Composable
 internal fun IconButton(icon: ShpunIcon, description: String, onClick: () -> Unit) {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
         Modifier
             .size(52.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, CardBorder, RoundedCornerShape(14.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressFeedback(source)
+            .shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(RoundedCornerShape(16.dp))
+            .background(ShpunColors.S2)
+            .border(1.dp, CardBorder, RoundedCornerShape(16.dp))
+            .clickable(interactionSource = source, indication = androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { ShpunIconView(icon, ShpunColors.Text, 26.dp) }
@@ -155,7 +212,11 @@ internal fun IconButton(icon: ShpunIcon, description: String, onClick: () -> Uni
 
 @Composable
 internal fun Card(modifier: Modifier = Modifier, border: Color = CardBorder, shape: Shape = CardShape, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(shape).background(CardBrush).border(1.dp, border, shape), content = content)
+    Column(
+        modifier.fillMaxWidth().shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape).background(CardBrush).border(1.dp, border, shape),
+        content = content,
+    )
 }
 
 // ------------------------------------------------------------------ Home
@@ -173,7 +234,12 @@ fun ColumnScope.HomeScreen(
     onDeviceRefresh: () -> Unit,
     onCabinet: () -> Unit,
 ) {
-    TopBar(stringResource(R.string.app_name), showLogo = true) {
+    val logo = when {
+        state.running -> LogoState.ON
+        state.busy -> LogoState.CONNECTING
+        else -> LogoState.OFF
+    }
+    TopBar(stringResource(R.string.app_name), showLogo = true, logo = logo) {
         IconButton(ShpunIcon.REFRESH, stringResource(R.string.easy_refresh), onRefresh)
     }
     val anySlot = state.slots.values.any { it.configured }
@@ -185,6 +251,35 @@ fun ColumnScope.HomeScreen(
     // server / mode / support low, near the thumb. Scrolls instead when the system font is large.
     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
         val minHeight = maxHeight
+        // The usual screen: subscription on top, server and mode at the bottom always in sight; the button takes
+        // what height is left (from 120 to 196 dp). Very short screens, huge fonts and the recovery card scroll.
+        if (anySlot && !state.needsRecovery && !state.deviceRejected && maxHeight >= 470.dp) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.riseIn(0)) { SubscriptionCard(state, onSubscriptions) }
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().riseIn(1)) {
+                    // Under the button: 10 gap + 46 status + 32 timer + 8 air.
+                    val button = (maxHeight - 96.dp).coerceIn(120.dp, 196.dp)
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        PowerButton(state, onToggle, button)
+                        Spacer(Modifier.height(10.dp))
+                        StatusChip(state)
+                        SessionLine(state)
+                        state.messageRes?.let { res ->
+                            LiveNotice(stringResource(res, state.messageSlot?.let { slotName(it) } ?: ""), messageKind(res), Modifier.padding(top = 8.dp))
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 8.dp).riseIn(2)) {
+                    ServerCard(state, onServers)
+                    ModeSelector(state.mode, onMode)
+                }
+            }
+            return@BoxWithConstraints
+        }
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = minHeight)
                 .padding(horizontal = 16.dp, vertical = 4.dp),
@@ -208,17 +303,18 @@ fun ColumnScope.HomeScreen(
                 RecoveryCard(state, stringResource(R.string.easy_no_subs_title), onSendCode, onDeviceRefresh, onHelp, onSubscriptions, onCabinet)
                 return@Column
             }
-            SubscriptionCard(state, onSubscriptions)
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 20.dp)) {
-                PowerButton(state, onToggle)
-                Spacer(Modifier.height(16.dp))
+            Box(Modifier.riseIn(0)) { SubscriptionCard(state, onSubscriptions) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 4.dp).riseIn(1)) {
+                // Short screens scroll: keep the button small so the mode is one short swipe away.
+                PowerButton(state, onToggle, if (minHeight < 600.dp) 130.dp else 196.dp)
+                Spacer(Modifier.height(10.dp))
                 StatusChip(state)
                 SessionLine(state)
                 state.messageRes?.takeIf { !state.deviceRejected }?.let { res ->
                     LiveNotice(stringResource(res, state.messageSlot?.let { slotName(it) } ?: ""), messageKind(res), Modifier.padding(top = 12.dp))
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 8.dp).riseIn(2)) {
                 when {
                     state.deviceRejected -> DeviceRejectedCard(state)
                     // Every subscription expired or empty: show the code, keep the slots (contract "Восстановление").
@@ -226,7 +322,6 @@ fun ColumnScope.HomeScreen(
                     else -> ServerCard(state, onServers)
                 }
                 ModeSelector(state.mode, onMode)
-                SupportCard(onHelp)
             }
         }
     }
@@ -252,20 +347,22 @@ private fun SubscriptionCard(state: EasyUiState, onClick: () -> Unit) {
     val title = bundle?.let { it.title ?: stringResource(R.string.easy_bundle_default_title) } ?: stringResource(R.string.easy_slot_missing)
     val (line, color) = if (bundle == null) stringResource(R.string.easy_slot_missing) to ShpunColors.Muted
         else bundleTermLine(state, bundle, now).let { (t, c) -> t to (if (c == ShpunColors.Ok) ShpunColors.Muted else c) }
-    // #38: one block per subscription: name and term on top, the traffic of the mode in use below a hairline.
+    // #38: one block per subscription: name and term on top, the traffic of the mode in use in an inner plate.
     Card(Modifier.clickable(role = Role.Button, onClick = onClick)) {
-        Row(Modifier.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 12.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 2.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, color = ShpunColors.Text, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = ShpunColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(line, color = color, fontSize = 16.sp)
             }
-            Pill(stringResource(R.string.easy_change))
-            ShpunIconView(ShpunIcon.CHEVRON, ShpunColors.Muted, 22.dp, 2.4f, Modifier.padding(start = 6.dp))
+            Pill(stringResource(R.string.easy_change), fg = Color(0xFFE4DCFF), border = Color(0x80AA96FF), bg = null, brush = BrandTintBrush)
         }
         val slot = state.displaySlot
         if (bundle != null && slot != null) {
-            Box(Modifier.padding(horizontal = 18.dp).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.07f)))
-            ModeTraffic(slot, bundle, Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 16.dp))
+            val plate = RoundedCornerShape(16.dp)
+            Box(
+                Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp).fillMaxWidth().clip(plate)
+                    .background(Color.White.copy(alpha = 0.035f)).border(1.dp, CardBorder, plate),
+            ) { ModeTraffic(slot, bundle, Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) }
         }
     }
 }
@@ -282,69 +379,141 @@ internal fun daysLeftRes(n: Int): Int {
 }
 
 @Composable
-internal fun Pill(text: String, fg: Color = ShpunColors.Text, border: Color = CardBorder, bg: Color = Color.White.copy(alpha = 0.05f)) {
+internal fun Pill(text: String, fg: Color = ShpunColors.Text, border: Color = CardBorder, bg: Color? = Color.White.copy(alpha = 0.05f), brush: Brush? = null) {
     Text(
         text, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-        modifier = Modifier.clip(CircleShape).background(bg).border(1.dp, border, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier = Modifier.heightIn(min = 36.dp).clip(CircleShape)
+            .then(if (brush != null) Modifier.background(brush) else if (bg != null) Modifier.background(bg) else Modifier)
+            .border(1.dp, border, CircleShape).padding(horizontal = 14.dp, vertical = 7.dp),
     )
 }
 
+/**
+ * The big button: a raised dark disc inside a ring. Off: ring in the brand gradient. Connecting: a violet→cyan arc
+ * runs round. Protected: green ring and glow. A short ripple answers the press.
+ */
 @Composable
-private fun PowerButton(state: EasyUiState, onToggle: () -> Unit) {
+private fun PowerButton(state: EasyUiState, onToggle: () -> Unit, size: androidx.compose.ui.unit.Dp = 196.dp) {
+    val k = size.value / 196f
     val desc = stringResource(if (state.running) R.string.easy_power_off_desc else R.string.easy_power_on_desc)
-    val mod = Modifier.size(196.dp).clip(CircleShape)
-    val styled = when {
-        state.running -> mod.background(AccentBrush)
-        state.busy -> mod.background(ShpunColors.Info.copy(alpha = 0.08f)).border(2.dp, ShpunColors.Info.copy(alpha = 0.5f), CircleShape)
-        state.deviceRejected -> mod.background(ShpunColors.Danger.copy(alpha = 0.07f)).border(2.dp, ShpunColors.Danger.copy(alpha = 0.55f), CircleShape)
-        else -> mod.background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.03f))))
-            .border(2.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-    }
-    val tint = when {
-        state.running -> OnAccent
-        state.busy -> ShpunColors.Info
-        state.deviceRejected -> ShpunColors.Danger
-        else -> ShpunColors.Text
-    }
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(212.dp)) {
-        if (state.running) Box(Modifier.size(212.dp).clip(CircleShape).background(ShpunColors.Accent.copy(alpha = 0.14f)))
-        if (state.busy) CircularProgressIndicator(Modifier.size(208.dp), color = ShpunColors.Accent2, strokeWidth = 4.dp)
+    val still = motionMs(100) == 0
+    val tint by androidx.compose.animation.animateColorAsState(
+        when {
+            state.running -> ShpunColors.Green
+            state.busy -> ShpunColors.Live
+            state.deviceRejected -> ShpunColors.Danger
+            else -> Color(0xFFC9D3E0)
+        }, motion(400), label = "powerTint",
+    )
+    val glowOn by androidx.compose.animation.core.animateFloatAsState(if (state.running) 1f else 0f, motion(600), label = "glow")
+    val glowBusy by androidx.compose.animation.core.animateFloatAsState(if (state.busy) 1f else 0f, motion(400), label = "glowBusy")
+    val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "spin")
+    val angle by spin.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(
+        androidx.compose.animation.core.tween(1100, easing = androidx.compose.animation.core.LinearEasing)), label = "angle")
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val press by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.95f else 1f, motion(160), label = "press")
+    val ripple = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(pressed) { if (pressed && !still) { ripple.snapTo(0f); ripple.animateTo(1f, androidx.compose.animation.core.tween(500)) } }
+
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size).drawBehind {
+        val c = center
+        val glowR = 100.dp.toPx() * k * (1f + 0.08f * glowOn)
+        if (glowOn > 0f) drawCircle(Brush.radialGradient(listOf(ShpunColors.Green.copy(alpha = 0.38f * glowOn), Color.Transparent), c, glowR), glowR, c)
+        if (glowBusy > 0f) drawCircle(Brush.radialGradient(listOf(ShpunColors.Live.copy(alpha = 0.28f * glowBusy), Color.Transparent), c, glowR), glowR, c)
+        val stroke = 5.dp.toPx()
+        val r = 90.dp.toPx() * k - stroke / 2
+        val ringStyle = androidx.compose.ui.graphics.drawscope.Stroke(stroke)
+        when {
+            state.running -> drawCircle(Brush.sweepGradient(listOf(ShpunColors.Green, Color(0xFF7FF0BE), ShpunColors.Green), c), r, c, style = ringStyle)
+            state.busy -> {
+                drawCircle(Color.White.copy(alpha = 0.08f), r, c, style = ringStyle)
+                rotate(if (still) 0f else angle, c) {
+                    drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color.Transparent, ShpunColors.BrandViolet, ShpunColors.BrandCyan, Color.Transparent),
+                        c), 0f, 300f, false, androidx.compose.ui.geometry.Offset(c.x - r, c.y - r), androidx.compose.ui.geometry.Size(r * 2, r * 2),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+            }
+            state.deviceRejected -> drawCircle(ShpunColors.Danger.copy(alpha = 0.55f), r, c, style = ringStyle)
+            else -> drawCircle(Brush.sweepGradient(listOf(ShpunColors.BrandViolet.copy(alpha = 0.55f), ShpunColors.BrandBlue.copy(alpha = 0.45f),
+                ShpunColors.BrandCyan.copy(alpha = 0.55f), ShpunColors.BrandViolet.copy(alpha = 0.55f)), c), r, c, style = ringStyle)
+        }
+        if (ripple.value in 0.001f..0.999f) {
+            drawCircle(ShpunColors.Accent.copy(alpha = 0.5f * (1f - ripple.value)), (75.dp.toPx() + 26.dp.toPx() * ripple.value) * k, c,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+        }
+    }) {
         Box(
-            styled.clickable(enabled = !state.busy, role = Role.Button, onClick = onToggle).semantics { contentDescription = desc },
+            Modifier.size(150.dp * k).graphicsLayer { scaleX = press; scaleY = press }
+                .shadow(18.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(CircleShape)
+                .drawBehind {
+                    // Light from the upper left: a raised disc.
+                    drawRect(Brush.radialGradient(listOf(Color(0xFF2B3A55), Color(0xFF182337), Color(0xFF0E1524)),
+                        center = androidx.compose.ui.geometry.Offset(this.size.width * 0.3f, this.size.height * 0.2f), radius = this.size.width * 1.2f))
+                }
+                .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                .clickable(interactionSource = source, indication = null, enabled = !state.busy, role = Role.Button, onClick = onToggle)
+                .semantics { contentDescription = desc },
             contentAlignment = Alignment.Center,
-        ) { ShpunIconView(ShpunIcon.POWER, tint, 76.dp, 2.6f) }
+        ) { ShpunIconView(ShpunIcon.POWER, tint, 60.dp * k, 2.2f) }
     }
 }
 
 @Composable
 private fun StatusChip(state: EasyUiState) {
     val (res, color) = when {
-        state.busy -> R.string.easy_chip_wait to ShpunColors.Info
-        state.running -> R.string.easy_chip_on to ShpunColors.Ok
+        state.busy -> R.string.easy_chip_wait to ShpunColors.Live
+        state.running -> R.string.easy_chip_on to ShpunColors.Green
         state.deviceRejected -> R.string.easy_chip_rejected to ShpunColors.Danger
-        else -> R.string.easy_chip_off to ShpunColors.Muted
+        else -> R.string.easy_chip_off to Color(0xFF8494A9)
     }
+    val dot by androidx.compose.animation.animateColorAsState(color, motion(400), label = "dot")
+    val on = state.running
     Row(
-        Modifier.clip(CircleShape).background(color.copy(alpha = 0.09f)).border(1.dp, color.copy(alpha = 0.45f), CircleShape)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.heightIn(min = 46.dp).shadow(6.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black).clip(CircleShape)
+            .then(if (on) Modifier.background(Brush.verticalGradient(listOf(ShpunColors.Green.copy(alpha = 0.16f), ShpunColors.Green.copy(alpha = 0.06f))))
+                else Modifier.background(ShpunColors.S2))
+            .border(1.dp, if (on) ShpunColors.Green.copy(alpha = 0.4f) else if (state.deviceRejected) color.copy(alpha = 0.45f) else CardBorder, CircleShape)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(res), color = if (color == ShpunColors.Muted) ShpunColors.Text else color, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.size(if (on) 18.dp else 10.dp), contentAlignment = Alignment.Center) {
+            if (on) Box(Modifier.size(18.dp).clip(CircleShape).background(ShpunColors.Green.copy(alpha = 0.18f)))
+            Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(stringResource(res), color = if (state.deviceRejected) color else ShpunColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
     }
 }
 
+/** "Работает 12 мин 34 с": how long protection has been on, in words. */
 @Composable
 private fun SessionLine(state: EasyUiState) {
-    if (!state.running || state.connectedSince <= 0) return
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(state.connectedSince) {
-        while (true) { now = System.currentTimeMillis(); delay(1000) }
+    Box(Modifier.heightIn(min = 28.dp).padding(top = 4.dp), contentAlignment = Alignment.Center) {
+        if (!state.running || state.connectedSince <= 0) return@Box
+        var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(state.connectedSince) {
+            while (true) { now = System.currentTimeMillis(); delay(1000) }
+        }
+        val sec = ((now - state.connectedSince) / 1000).coerceAtLeast(0)
+        val h = sec / 3600
+        val m = sec / 60 % 60
+        val c = sec % 60
+        val value = when {
+            h > 0 -> stringResource(R.string.easy_duration_h, h.toInt(), "%02d".format(m))
+            m > 0 -> stringResource(R.string.easy_duration_m, m.toInt(), c.toInt())
+            else -> stringResource(R.string.easy_duration_s, c.toInt())
+        }
+        val label = stringResource(R.string.easy_running)
+        Text(
+            androidx.compose.ui.text.buildAnnotatedString {
+                append(label); append(" ")
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = ShpunColors.OkSoft)); append(value); pop()
+            },
+            color = ShpunColors.Text, fontSize = 18.sp,
+        )
     }
-    val sec = ((now - state.connectedSince) / 1000).coerceAtLeast(0)
-    val text = "%02d:%02d:%02d".format(sec / 3600, sec / 60 % 60, sec % 60)
-    Text(stringResource(R.string.easy_protected_for, text), color = ShpunColors.Text, fontSize = 18.sp, modifier = Modifier.padding(top = 8.dp))
 }
 
 @Composable
@@ -357,10 +526,10 @@ private fun ServerCard(state: EasyUiState, onClick: () -> Unit) {
     Card(Modifier.clickable(role = Role.Button, onClick = onClick)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(ShpunColors.Accent2.copy(alpha = 0.14f))
-                    .border(1.dp, ShpunColors.Accent2.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(BrandTintBrush)
+                    .border(1.dp, Color(0x73AA96FF), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center,
-            ) { ShpunIconView(ShpunIcon.BOLT, ShpunColors.Accent2, 22.dp) }
+            ) { ShpunIconView(ShpunIcon.BOLT, Color(0xFFB9A8FF), 22.dp) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(name ?: stringResource(R.string.easy_pick_server), color = ShpunColors.Text, fontSize = 19.sp,
@@ -404,29 +573,44 @@ private fun DeviceRejectedCard(state: EasyUiState) {
     )
 }
 
+/** "Авто / Wi‑Fi / Мобильный": the deep brand plate slides under the chosen mode. */
 @Composable
 private fun ModeSelector(mode: ConnectionMode, onMode: (ConnectionMode) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.25f))
-            .border(1.dp, CardBorder, RoundedCornerShape(16.dp)).padding(5.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    val modes = listOf(
+        ConnectionMode.AUTO to R.string.easy_mode_auto,
+        ConnectionMode.WIFI to R.string.easy_mode_wifi,
+        ConnectionMode.MOBILE to R.string.easy_mode_mobile,
+    )
+    val index = modes.indexOfFirst { it.first == mode }.coerceAtLeast(0)
+    val outer = RoundedCornerShape(18.dp)
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().clip(outer).background(Color.Black.copy(alpha = 0.28f)).border(1.dp, CardBorder, outer).padding(5.dp),
     ) {
-        listOf(
-            ConnectionMode.AUTO to R.string.easy_mode_auto,
-            ConnectionMode.WIFI to R.string.easy_mode_wifi,
-            ConnectionMode.MOBILE to R.string.easy_mode_mobile,
-        ).forEach { (m, res) ->
-            val on = m == mode
-            val fill by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, motion(200), label = "mode")
-            Box(
-                Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp))
-                    .background(AccentBrush, alpha = fill)
-                    .clickable(role = Role.RadioButton) { onMode(m) }
-                    .semantics { selected = on },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(stringResource(res), color = if (on) OnAccent else ShpunColors.Text, fontSize = 18.sp,
-                    fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 1, textAlign = TextAlign.Center)
+        val gap = 6.dp
+        val cell = (maxWidth - gap * 2) / 3
+        val x by androidx.compose.animation.core.animateDpAsState((cell + gap) * index, motion(320), label = "seg")
+        Box(
+            Modifier.offset(x = x).width(cell).height(56.dp)
+                .shadow(8.dp, RoundedCornerShape(14.dp), ambientColor = ShpunColors.BrandBlue, spotColor = ShpunColors.BrandBlue)
+                .clip(RoundedCornerShape(14.dp)).background(BrandDeepBrush),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            modes.forEachIndexed { i, (m, res) ->
+                val on = i == index
+                Box(
+                    Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(14.dp))
+                        .clickable(role = Role.RadioButton) { onMode(m) }
+                        .semantics { selected = on },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // Large system fonts: the word gets smaller (down to 13 sp) instead of being cut ("Мобильн").
+                    androidx.compose.foundation.text.BasicText(
+                        stringResource(res), Modifier.padding(horizontal = 4.dp), maxLines = 1,
+                        style = androidx.compose.ui.text.TextStyle(color = if (on) Color.White else ShpunColors.Text,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, textAlign = TextAlign.Center),
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 18.sp, stepSize = 0.5.sp),
+                    )
+                }
             }
         }
     }
@@ -464,7 +648,7 @@ fun ColumnScope.ServersScreen(
     ) {
         item {
             val slot = state.displaySlot
-            if (slot != null) Pill(state.slotTitle?.takeIf { it.isNotBlank() } ?: slotName(slot))
+            if (slot != null) Pill(state.slotTitle?.takeIf { it.isNotBlank() } ?: slotName(slot), border = Color(0x73AA96FF), bg = ShpunColors.S2)
         }
         item {
             Card {
@@ -503,17 +687,24 @@ fun ColumnScope.ServersScreen(
     }
 }
 
+/** One choice; the selected one gets a green frame, a tinted background and a check. */
 @Composable
 private fun ServerChoiceRow(title: String, subtitle: String, delayMs: Long?, selected: Boolean, pending: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    val sel by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0f, motion(250), label = "sel")
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(role = Role.RadioButton, onClick = onClick)
-            .semantics { this.selected = selected }.padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(5.dp).clip(shape)
+            .background(Brush.verticalGradient(listOf(ShpunColors.Green.copy(alpha = 0.14f * sel), ShpunColors.Green.copy(alpha = 0.05f * sel))))
+            .border(1.5.dp, ShpunColors.Green.copy(alpha = 0.55f * sel), shape)
+            .heightIn(min = 66.dp).clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics { this.selected = selected }.padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(26.dp).clip(CircleShape).border(2.dp, if (selected) ShpunColors.Accent2 else ShpunColors.Muted, CircleShape),
+            Modifier.size(26.dp).clip(CircleShape)
+                .then(if (selected) Modifier.background(ShpunColors.Green) else Modifier.border(2.dp, Color(0xFF8494A9), CircleShape)),
             contentAlignment = Alignment.Center,
-        ) { if (selected) Box(Modifier.size(12.dp).clip(CircleShape).background(ShpunColors.Accent2)) }
+        ) { if (selected) ShpunIconView(ShpunIcon.CHECK, Color(0xFF06281A), 16.dp, 3.2f) }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = ShpunColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)

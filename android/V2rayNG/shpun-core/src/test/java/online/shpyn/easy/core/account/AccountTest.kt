@@ -76,4 +76,24 @@ class AccountTest {
         assertEquals(CabinetState.Unavailable(ready), CabinetState.afterResponse(null, CabinetState.Unavailable(ready)))
         assertTrue(CabinetState.afterResponse(null, CabinetState.SignedOut) == CabinetState.Unavailable(null))
     }
+
+    @Test
+    fun `balance keeps zero and debt, broken answers are not zero`() {
+        assertEquals(Balance(BigDecimal("0"), "RUB"), Balance.parse("""{"amount":0,"currency":"RUB"}"""))
+        assertEquals(Balance(BigDecimal("-150.50"), "RUB"), Balance.parse("""{"amount":-150.50,"currency":"RUB"}"""))
+        assertEquals(Balance(BigDecimal("1200"), "USD"), Balance.parse("""{"amount":1200,"currency":"USD"}"""))
+        listOf(
+            null, "", "<html>", "{}", """{"amount":"0","currency":"RUB"}""", """{"amount":null,"currency":"RUB"}""",
+            """{"amount":10}""", """{"amount":10,"currency":"rub"}""", """{"amount":1.005,"currency":"RUB"}""",
+        ).forEach { assertNull(Balance.parse(it), it) }
+    }
+
+    @Test
+    fun `news is new only when the server says so`() {
+        val page = NewsPage.parse(
+            """{"items":[{"id":"a","ts":10,"title":"A","message":"","unread":true},{"id":"b","ts":9,"title":"B","message":""},
+               {"id":"c","ts":8,"title":"C","message":"","unread":"yes"}],"next":null}""",
+        )!!
+        assertEquals(listOf(true, false, false), page.items.map { it.unread })
+    }
 }

@@ -4,9 +4,16 @@
 Новый стиль не создаётся — переиспользуются существующие токены.
 
 ## Логотип
-- `source/icon-512.png`, `source/icon-512-maskable.png`, `source/icon-192.png` — иконка приложения Shpun
-  (щит с молнией, градиент фиолетовый → голубой). Для Android adaptive icon нужен **векторный** исходник
-  (SVG/AI) — запрошен у владельца (BLOCKERS B-003). Пока используется растр 512px.
+- `source/shpun-easy-mark.svg` — **векторный** знак: щит с молнией, один контур, одна заливка (#7).
+  Перерисован по растровой иконке Shpun (исходного вектора у владельца нет). Из него сделаны:
+  передний и монохромный слои adaptive icon (`mipmap-anydpi/ic_launcher_foreground.xml`), значок в строке
+  состояния (`drawable-anydpi/ic_stat_name*.xml`) и значок в шапке приложения (`EasyBrand.kt`).
+- `source/shpun-easy-icon.svg` — иконка целиком: знак на градиенте `#D63EFF → #5235E8 → #1CD6FF`
+  (по диагонали, как в оригинале); `source/shpun-easy-icon-512.png` — её растр 512px. Тот же градиент — фон
+  adaptive icon (`drawable/ic_shpun_launcher_bg.xml`). Звёздочки и блики оригинала намеренно убраны:
+  на размере иконки они превращаются в шум.
+- `source/icon-512.png`, `source/icon-512-maskable.png`, `source/icon-192.png` — прежняя растровая иконка
+  Shpun App (оригинал, для сравнения).
 - `source/shield.svg` — фирменная иконка «щит» (градиент `#E7F7FF → #72D7FF → #7C5CFF`).
 
 ## Цвета (из `shpun-app/web/src/index.css`)

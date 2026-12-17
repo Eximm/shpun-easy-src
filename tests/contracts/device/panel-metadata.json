@@ -1,0 +1,38 @@
+{
+  "wifi": {
+    "subscription-userinfo": "upload=1024; download=2048; total=0; expire=1893456000",
+    "profile-title": "Shpun",
+    "profile-update-interval": "1",
+    "profile-web-page-url": "https://example.invalid/account",
+    "support-url": "https://example.invalid/help",
+    "providerid": "example",
+    "x-hwid-active": "true",
+    "announce": "Example",
+    "routing-enable": "true",
+    "new-url": "https://example.invalid/wifi"
+  },
+  "mobile": {
+    "subscription-userinfo": "upload=1048576; download=2097152; total=10737418240; expire=0",
+    "subscription-refill-date": "1890777600",
+    "profile-update-interval": "6",
+    "profile-title": "Shpun Mobile",
+    "providerid": "example",
+    "x-hwid-active": "true",
+    "new-url": "https://backup.example.invalid/mobile"
+  },
+  "expected": {
+    "cardCount": 1,
+    "expiresAt": 1893456000,
+    "wifi": {
+      "unlimited": true,
+      "intervalMinutes": 60
+    },
+    "mobile": {
+      "usedBytes": 3145728,
+      "remainingBytes": 10734272512,
+      "totalBytes": 10737418240,
+      "refillAt": 1890777600,
+      "intervalMinutes": 360
+    }
+  }
+}

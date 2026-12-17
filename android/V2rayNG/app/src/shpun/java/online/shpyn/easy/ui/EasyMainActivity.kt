@@ -108,7 +108,7 @@ class EasyMainActivity : ComponentActivity() {
                 BackHandler(enabled = tab != EasyTab.HOME) {
                     tab = when (tab) {
                         EasyTab.SUBSCRIPTIONS -> subsFrom
-                        EasyTab.CABINET -> EasyTab.SETTINGS
+                        EasyTab.CABINET, EasyTab.ADVANCED -> EasyTab.SETTINGS
                         else -> EasyTab.HOME
                     }
                 }
@@ -118,7 +118,7 @@ class EasyMainActivity : ComponentActivity() {
                 UpdatePrompt(state.pending != null || state.busy, updateRequest, vm::showMessage)
                 // Swiped away or faded out: the screens' result message goes.
                 androidx.compose.runtime.CompositionLocalProvider(LocalNoticeDismiss provides { vm.clearMessage(); cabinet.clearMessage() }) {
-                EasyShell(tab, onTab = { tab = it }) {
+                EasyShell(tab, onTab = { tab = it }, protected = state.running) {
                     when (tab) {
                         EasyTab.HOME -> HomeScreen(
                             state = state,
@@ -145,11 +145,17 @@ class EasyMainActivity : ComponentActivity() {
                             onRefresh = vm::refreshAll,
                             onCabinet = { tab = EasyTab.CABINET },
                             onSupport = ::openHelp,
-                            onAdvanced = { startActivity(Intent(this@EasyMainActivity, MainActivity::class.java)) },
+                            onAdvanced = { tab = EasyTab.ADVANCED },
                             onCheckUpdate = if (getString(R.string.easy_update_origin).isNotBlank() &&
                                 resources.getStringArray(R.array.easy_update_keys).isNotEmpty()) ({ updateRequest++ }) else null,
                             onLicenses = { startActivity(Intent(this@EasyMainActivity, AboutActivity::class.java)) },
                             onSourceCode = { openUrl(getString(R.string.easy_source_url)) },
+                        )
+                        EasyTab.ADVANCED -> AdvancedScreen(
+                            state = state,
+                            onBack = { tab = EasyTab.SETTINGS },
+                            onRouting = vm::setRouting,
+                            onV2rayNg = { startActivity(Intent(this@EasyMainActivity, MainActivity::class.java)) },
                         )
                         EasyTab.SUBSCRIPTIONS -> SubscriptionsScreen(
                             state = state,
@@ -170,6 +176,7 @@ class EasyMainActivity : ComponentActivity() {
                             onBack = { tab = EasyTab.SETTINGS },
                             onSignIn = { cabinet.beginSignIn()?.let(::openCustomTab) },
                             onOpenShpunApp = { openUrl(getString(R.string.easy_cabinet_url)) },
+                            onTopUp = { openUrl(getString(R.string.easy_cabinet_url).trimEnd('/') + "/payments") },
                             onRetry = cabinet::refresh,
                             onRename = cabinet::rename,
                             onDevices = cabinet::toggleDevices,
@@ -191,6 +198,7 @@ class EasyMainActivity : ComponentActivity() {
         super.onResume()
         vm.reloadSlots()
         vm.onResumed()
+        cabinet.onResumed()
     }
 
     private fun requestVpnAndStart() {

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Shpun Easy app icon, vector redraw of the Shpun shield-and-bolt (#7). -->
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0.0" stop-color="#D63EFF"/><stop offset="0.5" stop-color="#5235E8"/><stop offset="1.0" stop-color="#1CD6FF"/></linearGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <path fill="#FFFFFF" d="M 421.00,137.19 Q 256.41,50.43 92.62,135.57 C 91.00,207.73 125.86,300.97 181.00,360.16 L 242.62,272.59 L 189.11,314.76 C 156.68,272.59 132.35,215.84 129.11,159.89 Q 229.65,112.86 334.24,134.76 L 265.32,202.05 L 308.30,201.24 L 365.86,150.97 L 383.70,157.46 C 383.70,244.22 336.68,333.41 256.41,373.95 L 229.65,354.49 L 343.97,221.51 L 231.27,210.16 L 280.73,153.41 L 172.89,231.24 L 279.11,246.65 L 199.65,375.57 Q 224.78,404.76 257.22,422.59 C 336.68,378.00 411.27,276.65 421.00,137.19Z"/>
+</svg>

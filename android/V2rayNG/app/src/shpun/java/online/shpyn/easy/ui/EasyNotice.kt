@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -110,10 +111,19 @@ fun LiveNotice(text: String, kind: NoticeKind, modifier: Modifier = Modifier, ti
 
     // Gone from the screen (any way): tell the screen once the exit animation has finished.
     LaunchedEffect(visible.currentState, visible.isIdle) { if (started && visible.isIdle && !visible.currentState) onDismiss() }
+    // The time on screen is wall time: with animations off (#45) a tween ends at once, so it only draws the bar.
+    var remainingMs by remember(text) { mutableLongStateOf(hideAfter ?: 0L) }
     if (hideAfter != null) LaunchedEffect(text, dragging) {
         if (dragging) return@LaunchedEffect
-        timeLeft.animateTo(0f, tween((hideAfter * timeLeft.value).toInt(), easing = LinearEasing))
-        visible.targetState = false
+        val start = android.os.SystemClock.uptimeMillis()
+        val total = remainingMs
+        try {
+            launch { timeLeft.animateTo(0f, tween(total.toInt(), easing = LinearEasing)) }
+            delay(total)
+            visible.targetState = false
+        } finally {
+            remainingMs = (total - (android.os.SystemClock.uptimeMillis() - start)).coerceAtLeast(0L)
+        }
     }
     val close = { visible.targetState = false }
     AnimatedVisibility(
@@ -215,6 +225,7 @@ fun messageKind(res: Int): NoticeKind = when (res) {
     in EasyUiState.SUCCESS_MESSAGES -> NoticeKind.SUCCESS
     R.string.easy_msg_vpn_denied, R.string.easy_msg_slot_occupied, R.string.easy_msg_slot_missing, R.string.easy_msg_bad_link,
     R.string.easy_msg_switch_failed -> NoticeKind.WARNING
-    R.string.easy_help_fallback, R.string.easy_msg_nothing_to_update, R.string.easy_update_none -> NoticeKind.INFO
+    R.string.easy_help_fallback, R.string.easy_msg_nothing_to_update, R.string.easy_update_none,
+    R.string.easy_msg_routing_on, R.string.easy_msg_routing_off -> NoticeKind.INFO
     else -> NoticeKind.ERROR
 }

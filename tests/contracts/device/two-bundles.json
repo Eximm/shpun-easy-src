@@ -1,0 +1,67 @@
+{
+  "deviceId": "00000000-0000-4000-8000-000000000001",
+  "code": "012345",
+  "revision": 5,
+  "state": "bound",
+  "slots": {
+    "wifi": {
+      "revision": 1,
+      "subscriptionId": "wifi",
+      "status": "active",
+      "url": "https://example.invalid/wifi",
+      "fallbackUrl": "https://backup.example.invalid/wifi"
+    },
+    "mobile": {
+      "revision": 1,
+      "subscriptionId": "mobile",
+      "status": "active",
+      "url": "https://example.invalid/mobile",
+      "fallbackUrl": "https://backup.example.invalid/mobile"
+    }
+  },
+  "endpoints": {
+    "primary": "https://api.example.invalid/api/v1/easy",
+    "backup": "https://backup.example.invalid/api/v1/easy"
+  },
+  "activeBundleId": "00000000-0000-4000-8000-000000000002",
+  "bundles": [
+    {
+      "bundleId": "00000000-0000-4000-8000-000000000002",
+      "slots": {
+        "wifi": {
+          "revision": 1,
+          "subscriptionId": "wifi",
+          "status": "active",
+          "url": "https://example.invalid/wifi",
+          "fallbackUrl": "https://backup.example.invalid/wifi"
+        },
+        "mobile": {
+          "revision": 1,
+          "subscriptionId": "mobile",
+          "status": "active",
+          "url": "https://example.invalid/mobile",
+          "fallbackUrl": "https://backup.example.invalid/mobile"
+        }
+      }
+    },
+    {
+      "bundleId": "00000000-0000-4000-8000-000000000003",
+      "slots": {
+        "wifi": {
+          "revision": 1,
+          "subscriptionId": "wifi2",
+          "status": "active",
+          "url": "https://example.invalid/wifi2",
+          "fallbackUrl": "https://backup.example.invalid/wifi2"
+        },
+        "mobile": {
+          "revision": 1,
+          "subscriptionId": "mobile2",
+          "status": "active",
+          "url": "https://example.invalid/mobile2",
+          "fallbackUrl": "https://backup.example.invalid/mobile2"
+        }
+      }
+    }
+  ]
+}

@@ -52,8 +52,29 @@ sealed class Forecast {
     }
 }
 
-/** One service message or news item of the owner's feed. [ts] is Unix seconds. Text is plain, never markup. */
-data class NewsItem(val id: String, val ts: Long, val title: String, val message: String)
+/**
+ * Account balance (#45): GET /account/balance -> {amount, currency}. Zero and a negative amount (a debt) are real
+ * values and shown as they are; anything broken is null, so an error is never shown as zero.
+ */
+data class Balance(val amount: BigDecimal, val currency: String) {
+    companion object {
+        private val CURRENCY = Regex("^[A-Z]{3}$")
+
+        fun parse(json: String?): Balance? = runCatching {
+            val o = JsonParser.parseString(json ?: return null).asJsonObject
+            val amount = o.get("amount")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asBigDecimal
+                ?.takeIf { it.stripTrailingZeros().scale() <= 2 } ?: return null
+            val currency = o.str("currency")?.takeIf { CURRENCY.matches(it) } ?: return null
+            Balance(amount, currency)
+        }.getOrNull()
+    }
+}
+
+/**
+ * One service message or news item of the owner's feed. [ts] is Unix seconds. Text is plain, never markup.
+ * [unread] comes only from the server (#45); without the field nothing is marked as new.
+ */
+data class NewsItem(val id: String, val ts: Long, val title: String, val message: String, val unread: Boolean = false)
 
 data class NewsCursor(val beforeTs: Long, val beforeId: String)
 
@@ -69,7 +90,8 @@ data class NewsPage(val items: List<NewsItem>, val next: NewsCursor?) {
                     val id = i.str("id")?.takeIf { it.isNotEmpty() && it.length <= 256 } ?: return@mapNotNull null
                     val ts = i.get("ts")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asLong
                         ?.takeIf { it > 0 } ?: return@mapNotNull null
-                    NewsItem(id, ts, i.str("title").orEmpty(), i.str("message").orEmpty())
+                    val unread = i.get("unread")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean == true
+                    NewsItem(id, ts, i.str("title").orEmpty(), i.str("message").orEmpty(), unread)
                         .takeIf { (it.title.isNotBlank() || it.message.isNotBlank()) && seen.add(id) }
                 }.getOrNull()
             }

@@ -18,7 +18,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.handler.MmkvManager
-import com.v2ray.ang.handler.SettingsManager
+
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import online.shpyn.easy.EasyActivation
 import online.shpyn.easy.EasyDevice
+import online.shpyn.easy.EasyRouting
 import online.shpyn.easy.EasyStore
 import online.shpyn.easy.core.network.ConnectionMode
 import online.shpyn.easy.core.network.NetworkKind
@@ -50,6 +51,8 @@ import online.shpyn.easy.core.subscription.SubscriptionResponseValidator
 data class EasyUiState(
     val running: Boolean = false,
     val busy: Boolean = false,
+    /** #4: Shpun routing from the subscription; on unless switched off in the advanced settings. */
+    val routingOn: Boolean = true,
     val mode: ConnectionMode = ConnectionMode.AUTO,
     val network: NetworkKind = NetworkKind.NONE,
     val slots: Map<SlotId, SlotStatus> = emptyMap(),
@@ -227,9 +230,9 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
         }.onFailure { LogUtil.e(AppConfig.TAG, "Shpun: network callback failed", it) }
 
         viewModelScope.launch {
-            // Same as upstream MainViewModel.initialize(): the core needs geoip/geosite files in
-            // the user asset dir; upstream's launcher is bypassed in this flavor.
-            withContext(Dispatchers.IO) { SettingsManager.initAssets(app, app.assets) }
+            // #4: no upstream presets or bundled geo files; rules and geo files come from the panel's profile.
+            withContext(Dispatchers.IO) { EasyRouting.startUp(app) }
+            _state.update { it.copy(routingOn = EasyRouting.enabled) }
             val outcome = withContext(Dispatchers.IO) {
                 EasyStore.cleanupStaging()
                 EasyActivation.applyEmbedded(app).also {
@@ -427,6 +430,17 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
         reloadSlots()
         guard.resetByUser()
         if (_state.value.running) switchIfNeeded(userAction = true)
+    }
+
+    /** #4: advanced switch. Takes effect at the next connection, as in Happ. */
+    fun setRouting(on: Boolean) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { EasyRouting.enabled = on }
+            _state.update {
+                it.copy(routingOn = on, messageSlot = null,
+                    messageRes = if (on) R.string.easy_msg_routing_on else R.string.easy_msg_routing_off)
+            }
+        }
     }
 
     /** The big button. */
@@ -644,6 +658,7 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun selectServerOf(slot: SlotId) {
         EasyStore.chosenServer(slot)?.let { MmkvManager.setSelectServer(it) }
+        EasyRouting.apply(slot) // #4: each subscription brings its own routing
     }
 
     private fun onNetwork(kind: NetworkKind) {

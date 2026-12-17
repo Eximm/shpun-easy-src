@@ -50,7 +50,9 @@ class OwnerAuthTest {
     fun `token grant`() {
         val s = "S".repeat(43)
         assertEquals(TokenGrant(s, 604800), OwnerAuth.parseGrant("""{"session":"$s","expiresIn":604800}"""))
-        assertNull(OwnerAuth.parseGrant("""{"session":"$s","expiresIn":604801}"""))
+        assertEquals(TokenGrant(s, 31536000), OwnerAuth.parseGrant("""{"session":"$s","expiresIn":31536000}"""))
+        assertNull(OwnerAuth.parseGrant("""{"session":"$s","expiresIn":31536001}"""))
+        assertNull(OwnerAuth.parseGrant("""{"session":"$s","expiresIn":0}"""))
         assertNull(OwnerAuth.parseGrant("""{"session":"short","expiresIn":60}"""))
         assertNull(OwnerAuth.parseGrant("""{"session":"$s"}"""))
         assertNull(OwnerAuth.parseGrant("oops"))

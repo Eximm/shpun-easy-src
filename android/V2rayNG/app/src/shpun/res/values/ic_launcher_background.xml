@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- SHPUN brand accent (#7C5CFF), see branding/README.md -->
-    <color name="ic_launcher_background">#7C5CFF</color>
+    <!-- Flat fallback of the icon gradient centre; the shpun adaptive icon uses @drawable/ic_shpun_launcher_bg. -->
+    <color name="ic_launcher_background">#5235E8</color>
 </resources>

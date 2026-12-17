@@ -14,6 +14,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -50,13 +52,13 @@ internal fun ModeTraffic(slot: SlotId, bundle: BundleSummary, modifier: Modifier
                 val line = traffic.usedBytes?.let {
                     stringResource(R.string.easy_traffic_mode_used, mode, formatBytes(it), "∞")
                 } ?: stringResource(R.string.easy_traffic_mode_unlimited, mode)
-                Text(line, color = ShpunColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(line, color = ShpunColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                 // A full accent strip denotes unlimited service. Never announce 100% used.
                 androidx.compose.runtime.key(slot, "unlimited") { UsageBar(null) }
             }
             is Traffic.Limited -> {
                 Text(stringResource(R.string.easy_traffic_mode_used, mode, formatBytes(traffic.usedBytes), formatBytes(traffic.totalBytes)),
-                    color = ShpunColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    color = ShpunColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                 androidx.compose.runtime.key(slot, "metered") { UsageBar(traffic.fraction) }
                 val over = traffic.usedBytes >= traffic.totalBytes
                 val left = if (over) stringResource(R.string.easy_traffic_exhausted)
@@ -82,7 +84,23 @@ private fun UsageBar(fraction: Float?) {
                 if (fraction != null) progressBarRangeInfo = ProgressBarRangeInfo(f, 0f..1f)
             },
     ) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(shown).clip(shape).background(if (fraction != null && f >= 1f) WarnBrush else AccentBrush))
+        val warn = fraction != null && f >= 1f
+        val still = motionMs(100) == 0
+        val sweep = androidx.compose.animation.core.rememberInfiniteTransition(label = "sweep")
+        // A rare light sweep along the bar, as on ShpunApp's service bar: 3.2 s period, moving only the last 40%.
+        val t by sweep.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(3200)), label = "t")
+        Box(
+            Modifier.fillMaxHeight().fillMaxWidth(shown).clip(shape).background(if (warn) WarnBrush else BrandBrush)
+                .drawWithContent {
+                    drawContent()
+                    if (!still && !warn && t > 0.6f) {
+                        val x = (-1.2f + 2.4f * ((t - 0.6f) / 0.4f).coerceAtMost(1f)) * size.width
+                        drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.4f), Color.Transparent),
+                            startX = x, endX = x + size.width), topLeft = androidx.compose.ui.geometry.Offset(x, 0f),
+                            size = androidx.compose.ui.geometry.Size(size.width, size.height))
+                    }
+                },
+        )
     }
 }
 

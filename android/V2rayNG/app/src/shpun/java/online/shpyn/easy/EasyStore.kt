@@ -123,7 +123,7 @@ object EasyStore {
         }
 
     /** Own client identity; Shpun Easy never presents itself as Happ or v2rayNG. */
-    private val userAgent get() = "Shpun-Easy/${com.v2ray.ang.BuildConfig.VERSION_NAME} (Android)"
+    internal val userAgent get() = "Shpun-Easy/${com.v2ray.ang.BuildConfig.VERSION_NAME} (Android)"
 
     private fun ascii(s: String?) = s.orEmpty().filter { it in ' '..'~' }.trim().ifEmpty { "unknown" }
 
@@ -623,6 +623,7 @@ object EasyStore {
         setLastRejection(slot, null)
         setFallback(KEY_FALLBACK + slot.key, null)
         storage.removeValueForKey(KEY_PANEL_META + slot.key)
+        EasyRouting.forget(slot)
     }
 
     /** Blocking network call: run off the main thread. Returns true when servers were fetched. */

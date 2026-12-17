@@ -51,6 +51,9 @@ object EasyAccount {
         EasyStore.accountPending = null
     }
 
+    /** The owner came back without finishing in the browser: the started sign-in is dropped (#45). */
+    fun cancelPending() { EasyStore.accountPending = null }
+
     private data class Pending(val state: String, val verifier: String, val at: Long)
 
     /** Starts a sign-in: a fresh state/verifier pair kept sealed; returns the cabinet page to open. */
@@ -82,7 +85,8 @@ object EasyAccount {
     }
 
     private fun exchange(origin: String, code: String, verifier: String): Outcome {
-        val res = send(origin, "POST", "/token", mapOf("code" to code, "code_verifier" to verifier), null) ?: return Outcome.UNAVAILABLE
+        val res = send(origin, "POST", "/token", mapOf("code" to code, "code_verifier" to verifier), null,
+            mapOf(OwnerAuth.MAX_AGE_HEADER to OwnerAuth.MAX_LIFETIME_SEC.toString())) ?: return Outcome.UNAVAILABLE
         LogUtil.i(AppConfig.TAG, "Shpun account: token -> ${res.code}")
         return when (res.code) {
             201 -> OwnerAuth.parseGrant(res.body)?.let { g ->
@@ -118,9 +122,10 @@ object EasyAccount {
 
     fun segment(id: String): String = URLEncoder.encode(id, "UTF-8").replace("+", "%20")
 
-    private fun send(origin: String, method: String, path: String, body: Any?, token: String?): Http? {
+    private fun send(origin: String, method: String, path: String, body: Any?, token: String?, extra: Map<String, String> = emptyMap()): Http? {
         val req = Request.Builder().url("$origin/api/v1/easy/account$path").header("Accept", "application/json").apply {
             token?.let { header("Authorization", "Bearer $it") }
+            extra.forEach { (k, v) -> header(k, v) }
             when (method) {
                 "GET" -> get()
                 "PUT" -> put(gson.toJson(body ?: emptyMap<String, Any>()).toRequestBody(json))
