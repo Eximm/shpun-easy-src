@@ -57,12 +57,56 @@ class RoutingProfileTest {
 
     @Test
     fun `geo files only over https, unknown strategy and order fall back to defaults`() {
-        val p = RoutingProfiles.parse("""{"Geoipurl":"http://x.test/geoip.dat","Geositeurl":"file:///sdcard/g.dat","DomainStrategy":"Weird","RouteOrder":"direct-direct-proxy","GlobalProxy":false}""")!!
+        val p = RoutingProfiles.parse("""{"Geoipurl":"http://x.test/geoip.dat","Geositeurl":"file:///sdcard/g.dat","DomainStrategy":"Weird","RouteOrder":"weird","GlobalProxy":false}""")!!
         assertEquals(null, p.geoipUrl)
         assertEquals(null, p.geositeUrl)
         assertEquals("AsIs", p.domainStrategy)
         assertEquals(listOf(Outbound.BLOCK, Outbound.PROXY, Outbound.DIRECT), p.order)
         assertFalse(p.globalProxy)
+    }
+
+    @Test
+    fun `partial route order - block stays first unless named, then the named groups, then the rest`() {
+        fun order(v: String?) = RoutingProfiles.order(v)
+        assertEquals(listOf(Outbound.BLOCK, Outbound.DIRECT, Outbound.PROXY), order("direct"))
+        assertEquals(listOf(Outbound.BLOCK, Outbound.DIRECT, Outbound.PROXY), order("direct-direct-proxy"))
+        assertEquals(listOf(Outbound.DIRECT, Outbound.BLOCK, Outbound.PROXY), order("direct-block"))
+        assertEquals(listOf(Outbound.PROXY, Outbound.DIRECT, Outbound.BLOCK), order("proxy-direct-block"))
+        assertEquals(listOf(Outbound.BLOCK, Outbound.PROXY, Outbound.DIRECT), order(null))
+        assertEquals(listOf(Outbound.BLOCK, Outbound.PROXY, Outbound.DIRECT), order(""))
+    }
+
+    @Test
+    fun `panel profile with RouteOrder direct - direct wins where direct and proxy rules overlap`() {
+        // Shape of the panel's Wi-Fi profile (#42, 2026-12-17): GlobalProxy, order "direct", RU direct, 3 direct IP, 2 proxy IP.
+        val p = RoutingProfiles.parse("""
+            {"Name":"Shpun Wi-Fi","GlobalProxy":"true","RouteOrder":"direct","DomainStrategy":"IPIfNonMatch",
+             "Geoipurl":"https://cdn.example.test/geoip.dat","Geositeurl":"https://cdn.example.test/geosite.dat",
+             "DirectSites":["geosite:category-ru","gosuslugi.ru"],"DirectIp":["geoip:ru","192.0.2.0/24","198.51.100.7"],
+             "ProxySites":[],"ProxyIp":["192.0.2.10","203.0.113.0/24"],"BlockSites":[],"BlockIp":[]}
+        """.trimIndent())!!
+        assertEquals(listOf(Outbound.BLOCK, Outbound.DIRECT, Outbound.PROXY), p.order)
+        val rules = RoutingRules.of(p, hasGeoIp = true, hasGeoSite = true)
+        // LAN, then direct sites, direct ip, then proxy ip; nothing sends the rest direct.
+        assertEquals(listOf("LAN", "Shpun direct sites", "Shpun direct ip", "Shpun proxy ip"), rules.map { it.remarks })
+        val firstFor = { ip: String -> rules.first { r -> ip in r.ip }.outbound }
+        assertEquals(Outbound.DIRECT, firstFor("192.0.2.0/24")) // 192.0.2.10 matches this direct range first in Xray
+        assertEquals(Outbound.PROXY, firstFor("203.0.113.0/24"))
+        assertTrue(rules.none { it.port != null })
+    }
+
+    @Test
+    fun `RouteOrder direct never lets a direct rule bypass a block rule, an explicit order is taken as written`() {
+        fun profile(order: String) = RoutingProfiles.parse("""
+            {"GlobalProxy":"true","RouteOrder":"$order","DirectSites":["ads.example.test","gosuslugi.ru"],
+             "BlockSites":["ads.example.test"],"ProxySites":["gosuslugi.ru"],"DirectIp":[],"ProxyIp":[],"BlockIp":[]}
+        """.trimIndent())!!
+        // Xray takes the first matching rule.
+        fun firstFor(order: String, domain: String) =
+            RoutingRules.of(profile(order), hasGeoIp = false, hasGeoSite = false).first { domain in it.domain }.outbound
+        assertEquals(Outbound.BLOCK, firstFor("direct", "ads.example.test"))
+        assertEquals(Outbound.DIRECT, firstFor("direct", "gosuslugi.ru"))
+        assertEquals(Outbound.DIRECT, firstFor("direct-block-proxy", "ads.example.test"))
     }
 
     @Test

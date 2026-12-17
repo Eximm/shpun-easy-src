@@ -114,11 +114,19 @@ object RoutingProfiles {
         )
     }
 
-    /** "block-proxy-direct" and its permutations; anything else is the default order. */
-    private fun order(value: String?): List<RoutingProfile.Outbound> {
-        val parts = value?.lowercase()?.split('-', ',', ' ')?.filter { it.isNotBlank() } ?: return DEFAULT_ORDER
-        val mapped = parts.mapNotNull { p -> RoutingProfile.Outbound.entries.firstOrNull { it.name.lowercase() == p } }
-        return if (mapped.size == 3 && mapped.toSet().size == 3) mapped else DEFAULT_ORDER
+    /**
+     * "block-proxy-direct" and its permutations, taken as written. A partial order (the panel sends "direct") is
+     * read conservatively until its meaning is confirmed (#42): blocking stays first unless the order names block
+     * itself, then the named groups, then the rest in the default order. So "direct" = block, direct, proxy:
+     * direct beats proxy where they overlap, a block rule is never bypassed. Unknown words and repeats are
+     * ignored; nothing usable gives the default order.
+     */
+    internal fun order(value: String?): List<RoutingProfile.Outbound> {
+        val parts = value?.lowercase()?.split('-', ',', ' ', '_')?.filter { it.isNotBlank() } ?: return DEFAULT_ORDER
+        val named = parts.mapNotNull { p -> RoutingProfile.Outbound.entries.firstOrNull { it.name.lowercase() == p } }.distinct()
+        if (named.isEmpty()) return DEFAULT_ORDER
+        val head = if (RoutingProfile.Outbound.BLOCK in named) named else listOf(RoutingProfile.Outbound.BLOCK) + named
+        return head + DEFAULT_ORDER.filter { it !in head }
     }
 
     /** DoH uses the URL, plain DNS ("DoU") the IP. Only addresses the core accepts are passed on. */
