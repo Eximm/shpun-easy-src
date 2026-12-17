@@ -508,17 +508,16 @@ object AngConfigManager {
             }
             // SHPUN-PATCH: never log the subscription URL (it is a credential); log the stable id only.
             LogUtil.i(AppConfig.TAG, "Updating subscription ${it.guid}")
-            fetchSubscription(it, url)?.let { done -> return done }
-            // SHPUN-PATCH (#25): the primary failed temporarily; try the distribution's backup address once,
-            // with the same User-Agent and headers. The stored URL keeps its role: nothing is rewritten.
+            // SHPUN-PATCH (#55): keep the stored pair stable for activation and sync.
             val backup = SubscriptionResponseGate.gate?.fallbackUrl(it.guid)
                 ?.let { b -> HttpUtil.toIdnUrl(b) }
                 ?.takeIf { b -> b != url && Utils.isValidUrl(b) && Utils.isValidSubUrl(b) }
-                ?: return SubscriptionUpdateResult(failureCount = 1)
-            LogUtil.i(AppConfig.TAG, "Subscription ${it.guid}: primary unavailable, trying backup")
-            return fetchSubscription(it, backup) ?: SubscriptionUpdateResult(failureCount = 1)
+            return SubscriptionDownload.fetch(url, backup) { endpoint ->
+                LogUtil.i(AppConfig.TAG, "Subscription download via " + SubscriptionDownload.source(endpoint))
+                fetchSubscription(it, endpoint)
+            } ?: SubscriptionUpdateResult(failureCount = 1)
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to update config via subscription", e)
+            LogUtil.e(AppConfig.TAG, "Failed to update config via subscription (" + e.javaClass.simpleName + ")")
             return SubscriptionUpdateResult(failureCount = 1)
         }
     }
@@ -563,7 +562,7 @@ object AngConfigManager {
                 captureUsageInfo
             )
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.ANG_PACKAGE, "Update subscription: proxy not ready or other error", e)
+            LogUtil.e(AppConfig.ANG_PACKAGE, "Update subscription: proxy not ready or other error (" + e.javaClass.simpleName + ")")
             lastError = e
             ""
         }
@@ -578,7 +577,7 @@ object AngConfigManager {
                     captureUsageInfo
                 )
             } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Update subscription: Failed to get URL content with user agent", e)
+                LogUtil.e(AppConfig.TAG, "Update subscription: Failed to get URL content with user agent (" + e.javaClass.simpleName + ")")
                 lastError = e
                 ""
             }
