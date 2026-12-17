@@ -11,7 +11,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 # What the APK is built from. Keep in sync with ADR-0003.
-ALLOW=(android tools branding tests/contracts/activation docs/decisions)
+ALLOW=(android tools branding tests/contracts/activation tests/contracts/device docs/decisions)
 # Files allowed to contain scan hits on purpose (published TEST key, fixtures): exact "<sha256>  <path>" lines.
 # A changed file no longer matches its hash and is scanned again (#9).
 # Read from the exported commit itself (not from the working tree), see below.

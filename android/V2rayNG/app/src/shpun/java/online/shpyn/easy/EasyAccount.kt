@@ -1,6 +1,7 @@
 package online.shpyn.easy
 
 import android.content.Context
+import kotlinx.coroutines.launch
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.v2ray.ang.AppConfig
@@ -38,14 +39,14 @@ object EasyAccount {
 
     fun signedIn(): Boolean = session() != null
 
-    private fun session(): String? {
+    @Synchronized private fun session(): String? {
         val sealed = EasyStore.accountSession ?: return null
         if (System.currentTimeMillis() >= EasyStore.accountExpiresMs) { wipe(); return null }
         return EasyDeviceKey.open(sealed) ?: run { wipe(); null }
     }
 
     /** Ends the session on the phone; owner data lives only in memory and is dropped by the caller. */
-    fun wipe() {
+    @Synchronized fun wipe() {
         EasyStore.accountSession = null
         EasyStore.accountExpiresMs = 0
         EasyStore.accountPending = null
@@ -90,8 +91,10 @@ object EasyAccount {
         LogUtil.i(AppConfig.TAG, "Shpun account: token -> ${res.code}")
         return when (res.code) {
             201 -> OwnerAuth.parseGrant(res.body)?.let { g ->
-                EasyStore.accountSession = EasyDeviceKey.seal(g.session)
-                EasyStore.accountExpiresMs = System.currentTimeMillis() + g.expiresInSec * 1000
+                synchronized(this) {
+                    EasyStore.accountSession = EasyDeviceKey.seal(g.session)
+                    EasyStore.accountExpiresMs = System.currentTimeMillis() + g.expiresInSec * 1000
+                }
                 Outcome.SIGNED_IN
             } ?: Outcome.UNAVAILABLE
             400 -> Outcome.EXPIRED_CODE
@@ -108,16 +111,20 @@ object EasyAccount {
         val origin = origin(context) ?: return Http(null, "")
         val token = session() ?: return Http(401, "")
         val res = send(origin, method, path, body, token) ?: return Http(null, "")
-        if (res.code == 401) wipe()
+        if (res.code == 401) synchronized(this) { if (session() == token) wipe() }
         // Only the first path segment: news ids and service numbers stay out of the log.
         if (res.code !in 200..299) LogUtil.w(AppConfig.TAG, "Shpun account: $method /${path.split('/').getOrNull(1).orEmpty().substringBefore('?')} -> ${res.code}")
         return res
     }
 
     /** POST /logout as a courtesy; the phone forgets the session even without network (§2.6). */
-    fun signOut(context: Context) {
-        runCatching { call(context, "POST", "/logout") }
-        wipe()
+    fun signOut(context: Context, scope: kotlinx.coroutines.CoroutineScope) {
+        // Forget locally before leaving Main. A delayed logout must never use a new session.
+        val old = synchronized(this) { session().also { wipe() } } ?: return
+        val url = origin(context) ?: return
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { send(url, "POST", "/logout", null, old) }
+        }
     }
 
     fun segment(id: String): String = URLEncoder.encode(id, "UTF-8").replace("+", "%20")

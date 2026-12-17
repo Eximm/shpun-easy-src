@@ -422,24 +422,28 @@ private fun SubscriptionTile(
 }
 
 @Composable
-internal fun StatusChip(text: String, color: Color, dot: Boolean) {
+internal fun StatusChip(text: String, color: Color, dot: Boolean, wrap: Boolean = false) {
+    // [wrap]: a longer text (status with a date) goes on to a second line with a large font instead of being cut.
+    val shape = if (wrap) RoundedCornerShape(16.dp) else CircleShape
     Row(
-        Modifier.clip(CircleShape).background(color.copy(alpha = 0.12f)).border(1.dp, color.copy(alpha = 0.55f), CircleShape)
+        Modifier.clip(shape).background(color.copy(alpha = 0.12f)).border(1.dp, color.copy(alpha = 0.55f), shape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (dot) { Box(Modifier.size(8.dp).clip(CircleShape).background(color)); Spacer(Modifier.width(6.dp)) }
-        Text(text, color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(text, color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = if (wrap) 3 else 1)
     }
 }
 
 @Composable
 internal fun InfoRow(label: String, value: String, valueColor: Color, note: String? = null) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = ShpunColors.Muted, fontSize = 17.sp, maxLines = 1, softWrap = false)
+        // A short value (date, amount) never breaks in the middle; with a large font the label wraps instead.
+        val short = value.length <= 14
+        Text(label, Modifier.weight(1f), color = ShpunColors.Muted, fontSize = 17.sp, maxLines = 2)
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            Text(value, color = valueColor, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+        Column(if (short) Modifier else Modifier.weight(1.3f), horizontalAlignment = Alignment.End) {
+            Text(value, color = valueColor, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, softWrap = !short, maxLines = if (short) 1 else Int.MAX_VALUE)
             note?.let { Text(it, color = ShpunColors.Muted, fontSize = 15.sp, textAlign = TextAlign.End) }
         }
     }

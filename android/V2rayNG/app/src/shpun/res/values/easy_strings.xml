@@ -237,7 +237,15 @@
     <string name="easy_cabinet_covered">Средств достаточно</string>
     <string name="easy_cabinet_top_up">Пополнить на %1$s</string>
     <string name="easy_cabinet_top_up_by">до %1$s</string>
-    <string name="easy_cabinet_news">Новости и сообщения</string>
+    <string name="easy_cabinet_news">Новости</string>
+    <string name="easy_cabinet_news_empty">Новостей пока нет</string>
+    <string name="easy_cabinet_news_arrived">Новое сообщение в кабинете. Откройте «Новости».</string>
+    <string name="easy_cabinet_news_arrived_many">Новые сообщения в кабинете. Откройте «Новости».</string>
+    <string name="easy_cabinet_news_read_more">Читать полностью</string>
+    <string name="easy_cabinet_top_up_short">Пополнить</string>
+    <string name="easy_cabinet_subs_short">Подписки</string>
+    <string name="easy_state_expanded">развёрнуто</string>
+    <string name="easy_state_collapsed">свёрнуто</string>
     <!-- #33 sign-in and #36 Flex names and devices -->
     <string name="easy_cabinet_sign_in">Войти в кабинет</string>
     <string name="easy_cabinet_sign_in_text">Баланс, новости и подписки — после входа в ShpunApp.</string>
@@ -279,6 +287,12 @@
     <string name="easy_status_inactive">Не активна</string>
     <string name="easy_cabinet_paid_until">Оплачено до %1$s</string>
     <string name="easy_name_edit">Изменить название</string>
+    <string name="easy_name_edit_short">Название</string>
+    <string name="easy_cabinet_status_until">%1$s до %2$s</string>
+    <string name="easy_cabinet_subs_none">Подписок пока нет</string>
+    <string name="easy_cabinet_subs_short_error">Не загрузились</string>
+    <string name="easy_cabinet_subs_active">Активных: %1$d из %2$d</string>
+    <string name="easy_prefs_summary">Включено: %1$d из 2</string>
     <string name="easy_name_title">Название подписки</string>
     <string name="easy_name_hint">Тариф и номер останутся: %1$s · № %2$s. Пусто — название тарифа.</string>
     <string name="easy_name_counter">%1$d из %2$d знаков</string>

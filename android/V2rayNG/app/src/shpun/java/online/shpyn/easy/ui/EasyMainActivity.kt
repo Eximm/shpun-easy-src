@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.AboutActivity
@@ -28,6 +29,9 @@ import com.v2ray.ang.ui.mobile.main.MainActivity
 import kotlinx.coroutines.launch
 import online.shpyn.easy.EasyStore
 import online.shpyn.easy.core.slots.SlotId
+
+/** #51: how often an open cabinet looks for new messages. */
+private val CABINET_POLL_MS: Long = 60_000L
 
 /** Launcher activity of Shpun Easy: one big button. Upstream v2rayNG UI stays reachable as "advanced". */
 class EasyMainActivity : ComponentActivity() {
@@ -96,6 +100,14 @@ class EasyMainActivity : ComponentActivity() {
                 LaunchedEffect(cabinetRequests.intValue) { if (cabinetRequests.intValue > 0) tab = EasyTab.CABINET }
                 val cabinetUi by cabinet.ui.collectAsStateWithLifecycle()
                 LaunchedEffect(tab) { if (tab == EasyTab.CABINET && !cabinetUi.busy) cabinet.refresh() }
+                // #51: an open cabinet looks for new messages once a minute, only while the app is on screen.
+                val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+                LaunchedEffect(tab) {
+                    if (tab != EasyTab.CABINET) return@LaunchedEffect
+                    lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                        while (true) { kotlinx.coroutines.delay(CABINET_POLL_MS); if (!cabinet.ui.value.busy) cabinet.refresh(quiet = true) }
+                    }
+                }
                 // Updates run in other processes (the worker, the VPN service, #25): each screen shows fresh data.
                 LaunchedEffect(tab) { vm.reloadSlots() }
                 // A result belongs to the screen it was shown on: going to another tab ends it, or it would
@@ -178,6 +190,7 @@ class EasyMainActivity : ComponentActivity() {
                             onOpenShpunApp = { openUrl(getString(R.string.easy_cabinet_url)) },
                             onTopUp = { openUrl(getString(R.string.easy_cabinet_url).trimEnd('/') + "/payments") },
                             onRetry = cabinet::refresh,
+                            onOpenNews = cabinet::openNews,
                             onRename = cabinet::rename,
                             onDevices = cabinet::toggleDevices,
                             onPrefs = cabinet::setPrefs,

@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import online.shpyn.easy.EasyAccount
+import online.shpyn.easy.core.account.NewsItem
 import online.shpyn.easy.core.account.Balance
 import online.shpyn.easy.core.account.CabinetState
 import online.shpyn.easy.core.account.DeviceList
@@ -60,7 +61,12 @@ data class CabinetUi(
 class CabinetViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(CabinetUi(enabled = EasyAccount.origin(app) != null))
     val ui: StateFlow<CabinetUi> = _ui
+    // Touched only on the main thread (viewModelScope runs on Main): news ids with an "opened" request in flight or done.
     private val opened = HashSet<String>()
+    // #51: news ids already seen in this session; null until the first load, so old messages never pop up.
+    private var knownNews: MutableSet<String>? = null
+    // Bumped on sign-out and on an ended session: a late answer for the previous account changes nothing.
+    private var account = 0
 
     private fun signedOutUi(state: CabinetState, message: Int? = null, kind: NoticeKind = NoticeKind.SUCCESS) =
         CabinetUi(enabled = _ui.value.enabled, state = state, messageRes = message, messageKind = kind)
@@ -95,20 +101,25 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Opening the screen: reads forecast, news, subscriptions and settings at once. */
-    fun refresh() {
+    /**
+     * Opening the screen: reads forecast, news, subscriptions and settings at once. [quiet]: the periodic update
+     * of an open cabinet, which neither blocks the buttons nor clears a message on screen.
+     */
+    fun refresh(quiet: Boolean = false) {
         if (!EasyAccount.signedIn()) {
             if (_ui.value.state !is CabinetState.SignedOut && _ui.value.state != CabinetState.SessionEnded) _ui.value = signedOutUi(CabinetState.SignedOut)
             return
         }
         viewModelScope.launch {
+            val owner = account
             val before = _ui.value.state
-            _ui.update { it.copy(state = if (before is CabinetState.Ready) before else CabinetState.Loading, busy = true, messageRes = null) }
+            if (!quiet) _ui.update { it.copy(state = if (before is CabinetState.Ready) before else CabinetState.Loading, busy = true, messageRes = null) }
             val app = getApplication<Application>()
             val all = withContext(Dispatchers.IO) {
                 listOf("/forecast", "/news", "/subscriptions", "/notifications", "/balance")
                     .map { path -> async { EasyAccount.call(app, "GET", path) } }.map { it.await() }
             }
+            if (owner != account) return@launch // a refresh may finish after sign-out
             val (f, n, s, p) = all
             val b = all[4]
             if (all.any { it.code == 401 }) return@launch ended()
@@ -123,30 +134,70 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
             val state = if (news != null && f.code != 401) CabinetState.Ready(forecast, news.items, news.next)
                 else CabinetState.afterResponse(n.code ?: 503, before) ?: CabinetState.Unavailable(before as? CabinetState.Ready)
             val subs = if (s.code == 200) FlexSubscription.parseList(s.body) else null
+            // #51: a new unread message while the cabinet is open pops up once; the feed stays folded, nothing is marked.
+            val arrived = news?.items?.let { items ->
+                val known = knownNews
+                val fresh = if (known == null) 0 else items.count { it.unread && it.id !in known } // count before remembering
+                knownNews = (known ?: HashSet()).apply { items.forEach { add(it.id) } }
+                fresh
+            } ?: 0
             _ui.update {
-                it.copy(state = state, busy = false, balance = balance, subscriptions = subs ?: it.subscriptions, subscriptionsError = subs == null,
-                    prefs = (if (p.code == 200) NotificationPrefs.parse(p.body) else null) ?: it.prefs)
+                val pop = if (arrived > 0) (if (arrived == 1) R.string.easy_cabinet_news_arrived else R.string.easy_cabinet_news_arrived_many) else null
+                it.copy(state = state, busy = if (quiet) it.busy else false, balance = balance, subscriptions = subs ?: it.subscriptions,
+                    subscriptionsError = subs == null, prefs = (if (p.code == 200) NotificationPrefs.parse(p.body) else null) ?: it.prefs,
+                    messageRes = pop ?: it.messageRes, messageKind = if (pop != null) NoticeKind.INFO else it.messageKind)
             }
-            (state as? CabinetState.Ready)?.news?.let { markOpened(it.filter { i -> i.unread }.map { i -> i.id }) } // read ones are never reported again
         }
     }
 
     fun clearMessage() = _ui.update { it.copy(messageRes = null) }
 
+    private fun forgetAccount() {
+        account++
+        opened.clear()
+        knownNews = null
+    }
+
     private fun ended() {
         importJob?.cancel()
-        opened.clear()
+        forgetAccount()
         _ui.value = signedOutUi(CabinetState.SessionEnded)
     }
 
-    /** The owner saw these news items on the screen: "opened" is reported once each, apart from delivery. */
-    private fun markOpened(ids: List<String>) {
-        val fresh = ids.filter { opened.add(it) }
-        if (fresh.isEmpty()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            fresh.forEach { id ->
-                val r = EasyAccount.call(getApplication(), "POST", "/news/${EasyAccount.segment(id)}/opened")
-                if (r.code == null || r.code >= 500) opened.remove(id) // try again next time
+    /**
+     * #51: the owner opened this message. Only this marks it read: folding, unfolding or updating never does.
+     * Shown as read at once; the server's answer on the next update wins.
+     */
+    fun openNews(item: NewsItem) {
+        if (!item.unread) return
+        setUnread(item.id, false)
+        markOpened(item.id)
+    }
+
+    private fun setUnread(id: String, unread: Boolean) {
+        fun List<NewsItem>.mark() = map { if (it.id == id) it.copy(unread = unread) else it }
+        _ui.update { u ->
+            u.copy(state = when (val s = u.state) {
+                is CabinetState.Ready -> s.copy(news = s.news.mark())
+                is CabinetState.Unavailable -> s.copy(last = s.last?.let { it.copy(news = it.news.mark()) })
+                else -> s
+            })
+        }
+    }
+
+    /** "opened" is reported once per message, apart from delivery. */
+    private fun markOpened(id: String) {
+        if (!opened.add(id)) return
+        val owner = account
+        viewModelScope.launch { // Main: [opened] is never touched from another thread
+            val r = withContext(Dispatchers.IO) { EasyAccount.call(getApplication(), "POST", "/news/${EasyAccount.segment(id)}/opened") }
+            if (owner != account) return@launch // signed out meanwhile: nothing of the old account is kept or shown
+            when (r.code) {
+                in 200..299 -> {}
+                401 -> ended()
+                // 429, 5xx, no network, anything else: not marked. The id is free again and the message shows as
+                // new, so opening it again (now or after an update) sends the request again.
+                else -> { opened.remove(id); setUnread(id, true) }
             }
         }
     }
@@ -233,8 +284,8 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signOut() {
         importJob?.cancel() // a grant not yet redeemed is simply never used
-        opened.clear()
+        forgetAccount()
         _ui.value = signedOutUi(CabinetState.SignedOut, R.string.easy_cabinet_signed_out_msg)
-        viewModelScope.launch(Dispatchers.IO) { EasyAccount.signOut(getApplication()) }
+        EasyAccount.signOut(getApplication(), viewModelScope)
     }
 }

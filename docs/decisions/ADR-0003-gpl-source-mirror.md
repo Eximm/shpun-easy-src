@@ -11,7 +11,7 @@ Shpun Easy — форк v2rayNG (GPL-3.0). Каждый получатель APK
 - Отдельный **публичный** репозиторий-зеркало: https://github.com/Eximm/shpun-easy-src (создан 2026-12-13).
 - В зеркало попадает **только то, из чего собирается APK**, по allowlist:
   `android/`, `tools/` (сборка), `branding/` (ресурсы, вошедшие в APK), `tests/contracts/activation/` (тест-векторы с
-  намеренно опубликованным тестовым ключом), `docs/decisions/` (ADR), плюс сгенерированные `LICENSE` (GPL-3.0),
+  намеренно опубликованным тестовым ключом), `tests/contracts/device/` (синтетические ответы, нужные юнит-тестам), `docs/decisions/` (ADR), плюс сгенерированные `LICENSE` (GPL-3.0),
   `NOTICE.md`, `SOURCE.md` (тег, commit SHA, версии зависимостей, инструкция сборки).
 - **Не попадает**: `backend/`, `infrastructure/`, `coordination/`, `contracts/` (кроме уже вошедших в APK форматов — не нужны для сборки),
   `docs/reports|research`, `.github/` основного репозитория, любые секреты.

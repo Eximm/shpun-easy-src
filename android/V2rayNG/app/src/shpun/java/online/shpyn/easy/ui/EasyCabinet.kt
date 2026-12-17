@@ -1,5 +1,15 @@
 package online.shpyn.easy.ui
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
@@ -34,6 +44,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
@@ -81,12 +96,28 @@ fun CabinetScreen(
     onSignOut: () -> Unit,
     onAddToPhone: ((Long) -> Unit)? = null,
     onTopUp: (() -> Unit)? = null,
+    onOpenNews: (NewsItem) -> Unit = {},
 ) {
+    val scroll = rememberScrollState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // "Подписки" brings the subscriptions section to the top of the screen.
+    var subsY by remember { mutableStateOf(0) }
+    val scrollSpec = motion<Float>(350)
+    var subsOpen by rememberSaveable { mutableStateOf(false) }
+    // "Подписки": opens the folded list and brings it to the top.
+    val toSubscriptions: () -> Unit = {
+        subsOpen = true
+        scope.launch {
+            // The list is still opening: wait until the screen can scroll that far, then bring it to the top.
+            kotlinx.coroutines.withTimeoutOrNull(1_000) { androidx.compose.runtime.snapshotFlow { scroll.maxValue }.first { it >= subsY } }
+            scroll.animateScrollTo(subsY.coerceAtMost(scroll.maxValue), scrollSpec)
+        }
+    }
     TopBar(stringResource(R.string.easy_cabinet_title), showLogo = false, onBack = onBack)
     // The result of an action stays in sight under the title, wherever in the list the action was.
     ui.messageRes?.let { LiveNotice(stringResource(it), ui.messageKind, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) }
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
+        Modifier.fillMaxWidth().verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val signIn = if (ui.enabled) onSignIn else onOpenShpunApp
@@ -115,13 +146,13 @@ fun CabinetScreen(
                     else -> when (val state = ui.state) {
                         is CabinetState.Unavailable -> {
                             Notice(stringResource(R.string.easy_cabinet_unavailable), NoticeKind.WARNING)
-                            BalanceCard(ui.balance, onTopUp)
-                            state.last?.let { ReadyContent(it) }
+                            MoneyCard(ui.balance, state.last?.forecast ?: Forecast.Unknown, onTopUp, toSubscriptions)
+                            state.last?.let { NewsBlock(it.news, onOpenNews) }
                             WideButton(stringResource(R.string.easy_update), enabled = !ui.busy, onClick = onRetry)
                         }
                         is CabinetState.Ready -> {
-                            BalanceCard(ui.balance, onTopUp)
-                            ReadyContent(state)
+                            MoneyCard(ui.balance, state.forecast, onTopUp, toSubscriptions)
+                            NewsBlock(state.news, onOpenNews)
                         }
                         else -> {}
                     }
@@ -129,7 +160,9 @@ fun CabinetScreen(
             }
         }
         if (ui.state is CabinetState.Ready || ui.state is CabinetState.Unavailable) {
-            SubscriptionsBlock(ui, onRename, onDevices, onAddToPhone)
+            Box(Modifier.onGloballyPositioned { subsY = it.positionInParent().y.toInt() }) {
+                SubscriptionsBlock(ui, subsOpen, { subsOpen = !subsOpen }, onRename, onDevices, onAddToPhone)
+            }
             ui.prefs?.let { PrefsCard(it, onPrefs) }
             WideButton(stringResource(R.string.easy_cabinet_sign_out), enabled = !ui.busy, onClick = onSignOut)
             Notice(stringResource(R.string.easy_cabinet_sign_out_hint), NoticeKind.INFO, announce = false)
@@ -176,25 +209,45 @@ private fun ProgressCard(title: String, text: String) {
 }
 
 /**
- * #45 balance with its currency sign. Zero and a debt are shown as they are; when the balance did not load the
- * card says so and shows no number. Topping up opens ShpunApp; Easy has no payment screen.
+ * #51: balance, forecast, top-up and the way to the subscriptions in one compact card, so that on a Mi 9 with the
+ * usual font the main actions are in sight without scrolling. No made-up numbers: a missing balance or forecast
+ * says so. Topping up opens ShpunApp's payments; Easy has no payment screen.
  */
 @Composable
-private fun BalanceCard(view: BalanceView, onTopUp: (() -> Unit)?) {
-    if (view == BalanceView.Hidden) return
+private fun MoneyCard(view: BalanceView, forecast: Forecast, onTopUp: (() -> Unit)?, onSubscriptions: () -> Unit) {
     val debt = (view as? BalanceView.Loaded)?.balance?.amount?.signum() == -1
-    Card(border = (if (debt) ShpunColors.Warn else ShpunColors.Accent2).copy(alpha = 0.40f)) {
+    val needsMoney = debt || forecast is Forecast.TopUp
+    val accent = if (needsMoney) ShpunColors.Warn else ShpunColors.Accent2
+    Card(border = accent.copy(alpha = 0.40f)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(ShpunIcon.WALLET, if (debt) ShpunColors.Warn else ShpunColors.Accent2)
+                IconBadge(ShpunIcon.WALLET, accent, size = 48)
                 Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.easy_cabinet_balance), color = ShpunColors.Muted, fontSize = 17.sp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(if (view == BalanceView.Hidden) R.string.easy_cabinet_forecast else R.string.easy_cabinet_balance),
+                        color = ShpunColors.Muted, fontSize = 17.sp)
                     when (view) {
+                        BalanceView.Hidden -> {}
                         is BalanceView.Loaded -> Text(formatMoney(view.balance.amount, view.balance.currency),
-                            color = if (debt) ShpunColors.Warn else ShpunColors.Text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold,
+                            color = if (debt) ShpunColors.Warn else ShpunColors.Text, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         else -> Text(stringResource(R.string.easy_cabinet_balance_unknown), color = ShpunColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
+                    when (forecast) {
+                        is Forecast.Covered -> StatusChip(stringResource(R.string.easy_cabinet_covered), ShpunColors.Ok, dot = true)
+                        is Forecast.TopUp -> StatusChip(stringResource(R.string.easy_cabinet_top_up_needed), ShpunColors.Warn, dot = true)
+                        Forecast.Unknown -> {}
+                    }
+                }
+            }
+            if (forecast !is Forecast.Covered || forecast.date != null) InfoPanel {
+                when (forecast) {
+                    Forecast.Unknown -> InfoRow(stringResource(R.string.easy_cabinet_forecast), stringResource(R.string.easy_cabinet_forecast_unknown), ShpunColors.Muted)
+                    is Forecast.Covered -> InfoRow(stringResource(R.string.easy_cabinet_next_payment), displayDate(forecast.date!!), ShpunColors.Text)
+                    is Forecast.TopUp -> {
+                        InfoRow(stringResource(R.string.easy_cabinet_amount), formatMoney(forecast), ShpunColors.Warn)
+                        InfoDivider()
+                        InfoRow(stringResource(R.string.easy_cabinet_pay_by), displayDate(forecast.date), ShpunColors.Text)
                     }
                 }
             }
@@ -202,25 +255,79 @@ private fun BalanceCard(view: BalanceView, onTopUp: (() -> Unit)?) {
                 view == BalanceView.Unavailable -> Notice(stringResource(R.string.easy_cabinet_balance_unavailable), NoticeKind.WARNING, announce = false)
                 debt -> Notice(stringResource(R.string.easy_cabinet_balance_debt), NoticeKind.WARNING, announce = false)
             }
-            onTopUp?.let { WideButton(stringResource(R.string.easy_cabinet_top_up_button), primary = debt, onClick = it) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                onTopUp?.let { WideButton(stringResource(R.string.easy_cabinet_top_up_short), Modifier.weight(1f), primary = true, onClick = it) }
+                WideButton(stringResource(R.string.easy_cabinet_subs_short), Modifier.weight(1f), onClick = onSubscriptions)
+            }
         }
     }
 }
 
+/**
+ * #51: news in one row under the main actions, folded by default. The whole row opens and closes the list; an
+ * update of the data never opens it. Nothing here changes what is read: only opening one message marks it.
+ */
 @Composable
-private fun ReadyContent(state: CabinetState.Ready) {
-    ForecastCard(state.forecast)
-    if (state.news.isNotEmpty()) {
-        val fresh = state.news.count { it.unread }
-        // Wraps under the title with a large font instead of squeezing the counter.
-        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        androidx.compose.foundation.layout.FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            SectionTitle(stringResource(R.string.easy_cabinet_news))
-            if (fresh > 0) StatusChip(androidx.compose.ui.res.pluralStringResource(R.plurals.easy_cabinet_news_new, fresh, fresh), ShpunColors.Accent2, dot = true)
+private fun NewsBlock(news: List<NewsItem>, onOpen: (NewsItem) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var openIds by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val fresh = news.count { it.unread }
+    FoldCard(
+        ShpunIcon.NEWS, ShpunColors.Info, stringResource(R.string.easy_cabinet_news), expanded, { expanded = !expanded },
+        enabled = news.isNotEmpty(),
+        border = (if (fresh > 0) ShpunColors.Accent2 else Color.White).copy(alpha = if (fresh > 0) 0.45f else 0.10f),
+        summary = {
+            when {
+                news.isEmpty() -> Text(stringResource(R.string.easy_cabinet_news_empty), color = ShpunColors.Muted, fontSize = 16.sp)
+                fresh > 0 -> StatusChip(pluralStringResource(R.plurals.easy_cabinet_news_new, fresh, fresh), ShpunColors.Accent2, dot = true)
+            }
+        },
+    ) {
+        news.forEach { item ->
+            val open = item.id in openIds
+            NewsCard(item, open) {
+                openIds = if (open) openIds - item.id else openIds + item.id
+                if (!open && item.unread) onOpen(item)
+            }
         }
-        state.news.forEach { NewsCard(it) }
+    }
+}
+
+/**
+ * #51 follow-up: a big block folded into one row — icon, title, a short summary and an arrow. The whole row opens
+ * and closes it with a short animation (instant with animations off); [enabled] false: nothing to open, no arrow.
+ */
+@Composable
+private fun FoldCard(
+    icon: ShpunIcon, tint: Color, title: String, expanded: Boolean, onToggle: () -> Unit,
+    enabled: Boolean = true, border: Color = Color.White.copy(alpha = 0.10f), titleSize: Int = 20,
+    summary: @Composable ColumnScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit,
+) {
+    val turn by animateFloatAsState(if (expanded) 270f else 90f, motion(220), label = "chevron")
+    val shown = stringResource(if (expanded) R.string.easy_state_expanded else R.string.easy_state_collapsed)
+    Card(border = border) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                .then(if (!enabled) Modifier else Modifier.clickable(role = Role.Button, onClick = onToggle).semantics { stateDescription = shown })
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconBadge(icon, tint, size = 48)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, color = ShpunColors.Text, fontSize = titleSize.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                summary()
+            }
+            if (enabled) ShpunIconView(ShpunIcon.CHEVRON, ShpunColors.Muted, size = 28.dp, modifier = Modifier.rotate(turn))
+        }
+        AnimatedVisibility(
+            visible = expanded && enabled,
+            enter = expandVertically(motion(220)) + fadeIn(motion(220)),
+            exit = shrinkVertically(motion(200)) + fadeOut(motion(160)),
+        ) {
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        }
     }
 }
 
@@ -229,65 +336,81 @@ private fun SectionTitle(text: String) =
     Text(text, color = ShpunColors.Muted, fontSize = 18.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 4.dp, start = 4.dp).semantics { heading() })
 
-/** #36: the owner's Flex subscriptions; a name is only a label, the plan and number stay visible next to it. */
+/**
+ * #36: the owner's Flex subscriptions; a name is only a label, the plan and number stay visible next to it.
+ * Folded into one row (#51 follow-up); "Подписки" in the money card opens it.
+ */
 @Composable
-private fun SubscriptionsBlock(ui: CabinetUi, onRename: (FlexSubscription, String) -> Unit, onDevices: (Long) -> Unit, onAddToPhone: ((Long) -> Unit)?) {
-    SectionTitle(stringResource(R.string.easy_cabinet_subscriptions))
+private fun SubscriptionsBlock(
+    ui: CabinetUi, expanded: Boolean, onToggle: () -> Unit,
+    onRename: (FlexSubscription, String) -> Unit, onDevices: (Long) -> Unit, onAddToPhone: ((Long) -> Unit)?,
+) {
     val list = ui.subscriptions
-    when {
-        list == null && ui.subscriptionsError -> Notice(stringResource(R.string.easy_cabinet_subs_unavailable), NoticeKind.WARNING)
-        list == null -> Notice(stringResource(R.string.easy_cabinet_loading), NoticeKind.INFO, announce = false)
-        list.isEmpty() -> Notice(stringResource(R.string.easy_cabinet_subs_empty), NoticeKind.INFO, announce = false)
-        else -> {
-            if (ui.subscriptionsError) Notice(stringResource(R.string.easy_cabinet_subs_stale), NoticeKind.WARNING)
-            var editing by remember { mutableStateOf<FlexSubscription?>(null) }
-            var adding by remember { mutableStateOf<FlexSubscription?>(null) }
-            list.forEach { sub ->
-                FlexCard(sub, ui.devices[sub.usi], ui.busy, onEdit = { editing = sub }, onDevices = { onDevices(sub.usi) },
-                    onAdd = onAddToPhone?.let { { adding = sub } })
+    val active = list?.count { it.status.equals("active", ignoreCase = true) } ?: 0
+    var editing by remember { mutableStateOf<FlexSubscription?>(null) }
+    var adding by remember { mutableStateOf<FlexSubscription?>(null) }
+    FoldCard(
+        ShpunIcon.SUBS, ShpunColors.Accent2, stringResource(R.string.easy_cabinet_subscriptions), expanded, onToggle,
+        border = (if (ui.subscriptionsError) ShpunColors.Warn else Color.White).copy(alpha = if (ui.subscriptionsError) 0.45f else 0.10f),
+        summary = {
+            when {
+                list == null && ui.subscriptionsError -> StatusChip(stringResource(R.string.easy_cabinet_subs_short_error), ShpunColors.Warn, dot = true)
+                list == null -> Text(stringResource(R.string.easy_cabinet_loading), color = ShpunColors.Muted, fontSize = 16.sp)
+                list.isEmpty() -> Text(stringResource(R.string.easy_cabinet_subs_none), color = ShpunColors.Muted, fontSize = 16.sp)
+                else -> StatusChip(stringResource(R.string.easy_cabinet_subs_active, active, list.size),
+                    if (active > 0) ShpunColors.Ok else ShpunColors.Warn, dot = true, wrap = true)
             }
-            editing?.let { sub -> RenameDialog(sub, onSave = { onRename(sub, it); editing = null }, onDismiss = { editing = null }) }
-            adding?.let { sub -> AddToPhoneDialog(sub, onAdd = { onAddToPhone?.invoke(sub.usi); adding = null }, onDismiss = { adding = null }) }
+        },
+    ) {
+        when {
+            list == null && ui.subscriptionsError -> Notice(stringResource(R.string.easy_cabinet_subs_unavailable), NoticeKind.WARNING)
+            list == null -> Notice(stringResource(R.string.easy_cabinet_loading), NoticeKind.INFO, announce = false)
+            list.isEmpty() -> Notice(stringResource(R.string.easy_cabinet_subs_empty), NoticeKind.INFO, announce = false)
+            else -> {
+                if (ui.subscriptionsError) Notice(stringResource(R.string.easy_cabinet_subs_stale), NoticeKind.WARNING)
+                list.forEach { sub ->
+                    FlexCard(sub, ui.devices[sub.usi], ui.busy, single = list.size == 1, onEdit = { editing = sub },
+                        onDevices = { onDevices(sub.usi) }, onAdd = onAddToPhone?.let { { adding = sub } })
+                }
+            }
         }
     }
+    editing?.let { sub -> RenameDialog(sub, onSave = { onRename(sub, it); editing = null }, onDismiss = { editing = null }) }
+    adding?.let { sub -> AddToPhoneDialog(sub, onAdd = { onAddToPhone?.invoke(sub.usi); adding = null }, onDismiss = { adding = null }) }
 }
 
+/** One subscription: name, status and term in one row; a tap shows its actions. The only one is shown open. */
 @Composable
-private fun FlexCard(sub: FlexSubscription, devices: DevicesView?, busy: Boolean, onEdit: () -> Unit, onDevices: () -> Unit, onAdd: (() -> Unit)?) {
+private fun FlexCard(
+    sub: FlexSubscription, devices: DevicesView?, busy: Boolean, single: Boolean,
+    onEdit: () -> Unit, onDevices: () -> Unit, onAdd: (() -> Unit)?,
+) {
     val plan = stringResource(R.string.easy_cabinet_plan_number, sub.title.ifBlank { stringResource(R.string.easy_cabinet_plan_unknown) }, sub.usi.toString())
     val active = sub.status.equals("active", ignoreCase = true)
-    Card(border = Color.White.copy(alpha = 0.10f)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(ShpunIcon.SUBS)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(sub.displayName ?: plan, color = ShpunColors.Text, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold,
-                        maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    if (sub.displayName != null) Text(plan, color = ShpunColors.Muted, fontSize = 16.sp)
-                    StatusChip(stringResource(if (active) R.string.easy_status_active else R.string.easy_status_inactive),
-                        if (active) ShpunColors.Ok else ShpunColors.Warn, dot = true)
-                }
-                val editLabel = stringResource(R.string.easy_name_edit)
-                val shape = RoundedCornerShape(14.dp)
-                Box(
-                    Modifier.size(56.dp).clip(shape).background(ShpunColors.Accent2.copy(alpha = 0.10f))
-                        .border(1.dp, ShpunColors.Accent2.copy(alpha = 0.40f), shape)
-                        .clickable(enabled = !busy, role = Role.Button, onClick = onEdit)
-                        .semantics { contentDescription = editLabel },
-                    contentAlignment = Alignment.Center,
-                ) { ShpunIconView(ShpunIcon.PENCIL, ShpunColors.Accent2, size = 26.dp) }
-            }
-            sub.expireAt?.let { InfoPanel { InfoRow(stringResource(R.string.easy_cabinet_paid_until_label), displayDate(it), ShpunColors.Text) } }
-            // #39: an explicit action for this subscription only; nothing is added by itself.
-            onAdd?.let { WideButton(stringResource(R.string.easy_import_button), primary = true, enabled = !busy, onClick = it) }
-            WideButton(stringResource(if (devices == null) R.string.easy_devices_show else R.string.easy_devices_hide), onClick = onDevices)
-            when (devices) {
-                null -> {}
-                DevicesView.Loading -> Notice(stringResource(R.string.easy_cabinet_loading), NoticeKind.INFO, announce = false)
-                DevicesView.Unavailable -> Notice(stringResource(R.string.easy_devices_unavailable), NoticeKind.WARNING)
-                is DevicesView.Loaded -> DevicesList(devices.list)
-            }
+    var open by rememberSaveable(sub.usi) { mutableStateOf(single) }
+    FoldCard(
+        ShpunIcon.SUBS, if (active) ShpunColors.Ok else ShpunColors.Warn, sub.displayName ?: plan, open, { open = !open },
+        border = Color.White.copy(alpha = 0.08f), titleSize = 19,
+        summary = {
+            if (sub.displayName != null) Text(plan, color = ShpunColors.Muted, fontSize = 16.sp, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            val status = stringResource(if (active) R.string.easy_status_active else R.string.easy_status_inactive)
+            StatusChip(sub.expireAt?.let { stringResource(R.string.easy_cabinet_status_until, status, displayDate(it)) } ?: status,
+                if (active) ShpunColors.Ok else ShpunColors.Warn, dot = true, wrap = true)
+        },
+    ) {
+        // #39: an explicit action for this subscription only; nothing is added by itself.
+        onAdd?.let { WideButton(stringResource(R.string.easy_import_button), primary = true, enabled = !busy, onClick = it) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WideButton(stringResource(if (devices == null) R.string.easy_devices_show else R.string.easy_devices_hide),
+                modifier = Modifier.weight(1f), onClick = onDevices)
+            WideButton(stringResource(R.string.easy_name_edit_short), modifier = Modifier.weight(1f), enabled = !busy, onClick = onEdit)
+        }
+        when (devices) {
+            null -> {}
+            DevicesView.Loading -> Notice(stringResource(R.string.easy_cabinet_loading), NoticeKind.INFO, announce = false)
+            DevicesView.Unavailable -> Notice(stringResource(R.string.easy_devices_unavailable), NoticeKind.WARNING)
+            is DevicesView.Loaded -> DevicesList(devices.list)
         }
     }
 }
@@ -373,9 +496,13 @@ private fun RenameDialog(sub: FlexSubscription, onSave: (String) -> Unit, onDism
 /** Optional notices only; service messages about the subscription cannot be switched off. */
 @Composable
 private fun PrefsCard(p: NotificationPrefs, onPrefs: (NotificationPrefs) -> Unit) {
-    SectionTitle(stringResource(R.string.easy_prefs_title))
-    Card {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val on = listOf(p.news, p.renewal).count { it }
+    FoldCard(
+        ShpunIcon.SLIDERS, ShpunColors.Muted, stringResource(R.string.easy_prefs_title), expanded, { expanded = !expanded },
+        summary = { Text(stringResource(R.string.easy_prefs_summary, on), color = ShpunColors.Muted, fontSize = 16.sp) },
+    ) {
+        Column(Modifier.padding(horizontal = 4.dp)) {
             PrefRow(stringResource(R.string.easy_prefs_news), p.news) { onPrefs(p.copy(news = it)) }
             PrefRow(stringResource(R.string.easy_prefs_renewal), p.renewal) { onPrefs(p.copy(renewal = it)) }
             Notice(stringResource(R.string.easy_prefs_hint), NoticeKind.INFO, Modifier.padding(vertical = 8.dp), announce = false)
@@ -394,56 +521,27 @@ private fun PrefRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-/** The account forecast; its date is the payment date, never the subscription term or the traffic reset. */
 @Composable
-private fun ForecastCard(f: Forecast) {
-    val (color, chip) = when (f) {
-        Forecast.Unknown -> ShpunColors.Muted to R.string.easy_cabinet_forecast_unknown
-        is Forecast.Covered -> ShpunColors.Ok to R.string.easy_cabinet_covered
-        is Forecast.TopUp -> ShpunColors.Warn to R.string.easy_cabinet_top_up_needed
-    }
-    Card(border = color.copy(alpha = 0.40f)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(ShpunIcon.WALLET, color)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.easy_cabinet_forecast), color = ShpunColors.Text, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                    StatusChip(stringResource(chip), color, dot = true)
-                }
-            }
-            if (f is Forecast.TopUp) InfoPanel {
-                InfoRow(stringResource(R.string.easy_cabinet_amount), formatMoney(f), ShpunColors.Warn)
-                InfoDivider()
-                InfoRow(stringResource(R.string.easy_cabinet_pay_by), displayDate(f.date), ShpunColors.Text)
-            }
-            (f as? Forecast.Covered)?.date?.let { date -> InfoPanel {
-                InfoRow(stringResource(R.string.easy_cabinet_next_payment), displayDate(date), ShpunColors.Text)
-            } }
-        }
-    }
-}
-
-/** A news item or service message: plain text, never markup. */
-@Composable
-private fun NewsCard(item: NewsItem) {
+private fun NewsCard(item: NewsItem, open: Boolean, onToggle: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     val accent = if (item.unread) ShpunColors.Accent2 else ShpunColors.Info
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape).background(Color.White.copy(alpha = if (item.unread) 0.08f else 0.05f))
-            .border(1.dp, accent.copy(alpha = if (item.unread) 0.60f else 0.35f), shape),
+            .border(1.dp, accent.copy(alpha = if (item.unread) 0.60f else 0.35f), shape)
+            .clickable(role = Role.Button, onClick = onToggle).animateContentSize(motion(200)),
     ) {
         Box(Modifier.width(5.dp).fillMaxHeight().background(accent))
         Row(Modifier.padding(14.dp)) {
-            IconBadge(ShpunIcon.NEWS, ShpunColors.Info, size = 44)
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (item.unread) StatusChip(stringResource(R.string.easy_cabinet_news_unread), ShpunColors.Accent2, dot = true)
                     StatusChip(SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(item.ts * 1000)), ShpunColors.Info, dot = false)
                 }
-                if (item.title.isNotBlank()) Text(item.title, color = ShpunColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                if (item.message.isNotBlank()) Text(item.message, color = ShpunColors.Text, fontSize = 17.sp)
+                if (item.title.isNotBlank()) Text(item.title, color = ShpunColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                    maxLines = if (open) Int.MAX_VALUE else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (item.message.isNotBlank()) Text(item.message, color = ShpunColors.Text, fontSize = 17.sp,
+                    maxLines = if (open) Int.MAX_VALUE else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (!open && item.message.length > 80) Text(stringResource(R.string.easy_cabinet_news_read_more), color = ShpunColors.Accent2, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
