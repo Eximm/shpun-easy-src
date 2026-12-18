@@ -99,9 +99,7 @@
     <string name="easy_days_left_many">осталось %d дней</string>
     <string name="easy_auto">Автовыбор</string>
     <string name="easy_auto_hint">выбирает самый быстрый сервер</string>
-    <string name="easy_auto_using">сейчас: %1$s</string>
     <string name="easy_manual_hint">выбран вручную</string>
-    <string name="easy_pick_yourself">Или выберите сам:</string>
     <string name="easy_ping_ms">%1$d мс</string>
     <string name="easy_ping_none">нет ответа</string>
     <string name="easy_ping_unknown">—</string>
@@ -225,8 +223,8 @@
     <string name="easy_mode_auto_short">автовыбор</string>
     <string name="easy_server_connected">Подключено · %1$s</string>
     <string name="easy_server_next">Для следующего подключения · %1$s</string>
-    <string name="easy_auto_from_sub">Автовыбор из подписки</string>
-    <string name="easy_auto_connected">подключено: %1$s</string>
+    <string name="easy_choice_auto">Автовыбор из подписки</string>
+    <string name="easy_choice_manual">Выбран вручную: %1$s</string>
     <string name="easy_server_live">подключено сейчас</string>
     <string name="easy_traffic_left_of">Осталось %1$s из %2$s</string>
     <string name="easy_updated_at">Обновлено %1$s</string>

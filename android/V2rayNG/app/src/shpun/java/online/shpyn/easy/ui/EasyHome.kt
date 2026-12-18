@@ -670,16 +670,15 @@ fun ColumnScope.ServersScreen(
             val slot = state.displaySlot
             if (slot != null) Pill(state.slotTitle?.takeIf { it.isNotBlank() } ?: slotName(slot), border = Color(0x73AA96FF), bg = ShpunColors.S2)
         }
-        item {
-            Card {
-                ServerChoiceRow(
-                    title = stringResource(R.string.easy_auto_from_sub),
-                    subtitle = state.currentServerName?.takeIf { state.manualServer == null }?.let {
-                        stringResource(if (state.running) R.string.easy_auto_connected else R.string.easy_auto_using, it)
-                    } ?: stringResource(R.string.easy_auto_hint),
-                    delayMs = null, selected = state.manualServer == null,
-                ) { onChoose(null) }
-            }
+        if (state.servers.isNotEmpty()) item {
+            // What is chosen, in one framed line: the subscription's own choice, or a server picked by hand.
+            // No separate "automatic" item: the subscription already has one; tapping it returns to automatic.
+            val manual = state.servers.firstOrNull { it.id == state.manualServer }
+            StatusChip(
+                if (manual == null) stringResource(R.string.easy_choice_auto)
+                else stringResource(R.string.easy_choice_manual, manual.name),
+                if (manual == null) ShpunColors.Green else ShpunColors.Accent2, dot = true, wrap = true,
+            )
         }
         if (state.servers.isEmpty()) {
             item {
@@ -689,12 +688,11 @@ fun ColumnScope.ServersScreen(
                 else Notice(stringResource(R.string.easy_no_servers), NoticeKind.INFO, announce = false)
             }
         } else {
-            item { Text(stringResource(R.string.easy_pick_yourself), color = ShpunColors.Muted, fontSize = 17.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) }
             items(state.servers, key = { it.id }) { row ->
                 Card {
                     val live = state.running && row.id == state.runningServerId
                     ServerChoiceRow(row.name, if (live) stringResource(R.string.easy_server_live) else row.detail, row.delayMs,
-                        selected = state.manualServer == row.id, pending = row.id in state.pingPending,
+                        selected = state.chosenServer == row.id, pending = row.id in state.pingPending,
                         unmeasured = row.id in state.pingUnmeasured) { onChoose(row.id) }
                 }
             }

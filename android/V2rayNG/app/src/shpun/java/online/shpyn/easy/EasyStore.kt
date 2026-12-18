@@ -494,6 +494,9 @@ object EasyStore {
         if (guid == null) storage.removeValueForKey(KEY_MANUAL_SERVER + slot.key) else storage.encode(KEY_MANUAL_SERVER + slot.key, guid)
     }
 
+    /** The server the subscription picks by itself (no manual choice). */
+    fun autoServer(slot: SlotId): String? = ServerPicker.choose(serverInfos(slot).map { it.entry }, null)
+
     /** The server the core should use for this slot: manual if still present, else the fastest measured, else the first. */
     fun chosenServer(slot: SlotId): String? = ServerPicker.choose(serverInfos(slot).map { it.entry }, manualServer(slot))
 

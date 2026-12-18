@@ -69,6 +69,8 @@ data class EasyUiState(
     /** Null = automatic choice. */
     val manualServer: String? = null,
     val chosenServer: String? = null,
+    /** The server the subscription itself picks (its own automatic profile first); tapping it means "automatic". */
+    val autoServer: String? = null,
     val testing: Boolean = false,
     /** Servers still waiting for their first result of this check: shown as "…", never as an old value. */
     val pingPending: Set<String> = emptySet(),
@@ -382,12 +384,14 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
                     display?.let { EasyStore.manualServer(it) }, display?.let { EasyStore.chosenServer(it) }, titles,
                     EasyStore.bundleSummary().takeIf { slots.values.any { st -> st.configured } },
                     EasyStore.bundleRecords().filter { r -> r.id != EasyStore.activeBundleId && r.slots.isNotEmpty() }
-                        .map { r -> OtherBundle(r.id, r.summary) }, runningId, runningName, updates)
+                        .map { r -> OtherBundle(r.id, r.summary) }, runningId, runningName, updates,
+                    display?.let { EasyStore.autoServer(it) })
             }
             _state.update {
                 it.copy(slots = view.slots, displaySlot = view.slot, slotTitle = view.title, servers = view.rows,
-                    manualServer = view.manual, chosenServer = view.chosen, titles = view.titles, bundle = view.bundle,
-                    others = view.others, runningServerId = view.runningId, runningServerName = view.runningName, updates = view.updates)
+                    manualServer = view.manual?.takeIf { m -> m != view.auto }, chosenServer = view.chosen, titles = view.titles, bundle = view.bundle,
+                    others = view.others, runningServerId = view.runningId, runningServerName = view.runningName, updates = view.updates,
+                    autoServer = view.auto)
             }
         }
     }
@@ -400,6 +404,7 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
         val runningId: String?,
         val runningName: String?,
         val updates: Map<SlotId, SlotUpdate>,
+        val auto: String?,
     )
 
     private fun displaySlotOf(s: EasyUiState, slots: Map<SlotId, SlotStatus>): SlotId? {
@@ -416,8 +421,10 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Server list: null = automatic. Reconnects only when the shown slot is the one in use. */
-    fun chooseServer(guid: String?) {
+    fun chooseServer(picked: String?) {
         val slot = _state.value.displaySlot ?: return
+        // No separate "automatic" item: the server the subscription picks by itself is the automatic choice.
+        val guid = picked?.takeIf { it != _state.value.autoServer }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { EasyStore.setManualServer(slot, guid) }
             val s = _state.value
