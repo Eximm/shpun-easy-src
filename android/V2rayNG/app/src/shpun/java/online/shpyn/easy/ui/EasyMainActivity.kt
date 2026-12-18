@@ -121,6 +121,7 @@ class EasyMainActivity : ComponentActivity() {
                     tab = when (tab) {
                         EasyTab.SUBSCRIPTIONS -> subsFrom
                         EasyTab.CABINET, EasyTab.ADVANCED -> EasyTab.SETTINGS
+                        EasyTab.SPLIT -> EasyTab.ADVANCED
                         else -> EasyTab.HOME
                     }
                 }
@@ -169,6 +170,12 @@ class EasyMainActivity : ComponentActivity() {
                             onBack = { tab = EasyTab.SETTINGS },
                             onRouting = vm::setRouting,
                             onV2rayNg = { startActivity(Intent(this@EasyMainActivity, MainActivity::class.java)) },
+                            onSplit = { tab = EasyTab.SPLIT },
+                        )
+                        EasyTab.SPLIT -> SplitTunnelScreen(
+                            running = state.running,
+                            onBack = { tab = EasyTab.ADVANCED },
+                            onSave = vm::setDirectApps,
                         )
                         EasyTab.SUBSCRIPTIONS -> SubscriptionsScreen(
                             state = state,

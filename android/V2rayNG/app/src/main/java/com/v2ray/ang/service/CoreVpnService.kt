@@ -23,6 +23,7 @@ import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.root.RootLanSharing
 import com.v2ray.ang.util.LogUtil
+import com.v2ray.ang.util.PerAppPlan
 import com.v2ray.ang.util.Utils
 import java.lang.ref.SoftReference
 import java.util.concurrent.atomic.AtomicBoolean
@@ -164,7 +165,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         configureNetworkSettings(builder)
 
         // Configure app-specific settings (session name and per-app proxy)
-        configurePerAppProxy(builder)
+        if (!configurePerAppProxy(builder)) return false
 
         // Close the old interface since the parameters have been changed
         try {
@@ -182,6 +183,13 @@ class CoreVpnService : VpnService(), ServiceControl {
         try {
             mInterface = builder.establish()!!
             isRunning = true
+            // SHPUN-PATCH: #62 with "block connections without VPN" Android cuts apps left out of the VPN off;
+            // recorded for the Easy split tunnelling screen, which warns about it.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val lockdown = isLockdownEnabled
+                MmkvManager.encodeSettings(AppConfig.PREF_SHPUN_VPN_LOCKDOWN, lockdown)
+                LogUtil.w(AppConfig.TAG, "StartCore-VPN: always-on=$isAlwaysOn lockdown=$lockdown")
+            }
             return true
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to establish VPN interface", e)
@@ -263,39 +271,35 @@ class CoreVpnService : VpnService(), ServiceControl {
      *
      * @param builder The VPN Builder to configure.
      */
-    private fun configurePerAppProxy(builder: Builder) {
+    private fun configurePerAppProxy(builder: Builder): Boolean {
         val selfPackageName = BuildConfig.APPLICATION_ID
-
-        // If per-app proxy is not enabled, disallow the VPN service's own package and return
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY) == false) {
-            builder.addDisallowedApplication(selfPackageName)
-            return
-        }
-
-        // If no apps are selected, disallow the VPN service's own package and return
-        val apps = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)
-        if (apps.isNullOrEmpty()) {
-            builder.addDisallowedApplication(selfPackageName)
-            return
-        }
-
-        val bypassApps = MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS)
-        // Handle the VPN service's own package according to the mode
-        if (bypassApps) apps.add(selfPackageName) else apps.remove(selfPackageName)
-
-        apps.forEach {
+        // SHPUN-PATCH: #62 upstream per-app proxy plus the apps Shpun Easy sends direct (split tunnelling).
+        // The list is kept on the phone only; an app that was removed since is skipped.
+        val plan = PerAppPlan.plan(
+            self = selfPackageName,
+            perAppOn = MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY),
+            bypassMode = MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS),
+            selected = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET).orEmpty(),
+            direct = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_SHPUN_DIRECT_APPS).orEmpty(),
+        )
+        if (plan.conflict) return false
+        var allowedAdded = false
+        plan.disallowed.forEach {
             try {
-                if (bypassApps) {
-                    // In bypass mode, disallow the selected apps
-                    builder.addDisallowedApplication(it)
-                } else {
-                    // In proxy mode, only allow the selected apps
-                    builder.addAllowedApplication(it)
-                }
+                builder.addDisallowedApplication(it)
             } catch (e: PackageManager.NameNotFoundException) {
                 LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to configure app", e)
             }
         }
+        plan.allowed.forEach {
+            try {
+                builder.addAllowedApplication(it)
+                allowedAdded = true
+            } catch (e: PackageManager.NameNotFoundException) {
+                LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to configure app", e)
+            }
+        }
+        return plan.allowed.isEmpty() || allowedAdded
     }
 
     /**

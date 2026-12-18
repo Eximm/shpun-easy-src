@@ -55,6 +55,28 @@
     <string name="easy_routing">Маршрутизация Shpun</string>
     <string name="easy_routing_on_hint">Включена: правила из подписки. Не выключайте без совета поддержки</string>
     <string name="easy_routing_off_hint">Выключена: весь трафик идёт через Shpun</string>
+    <!-- #62 split tunnelling -->
+    <string name="easy_split_title">Раздельное туннелирование</string>
+    <string name="easy_split_hint">Выберите приложения, которые будут работать без VPN</string>
+    <string name="easy_split_count">Без VPN: %1$s</string>
+    <string name="easy_split_apps_one">%d приложение</string>
+    <string name="easy_split_apps_few">%d приложения</string>
+    <string name="easy_split_apps_many">%d приложений</string>
+    <string name="easy_split_none">Все приложения работают через VPN</string>
+    <string name="easy_split_search">Поиск приложения</string>
+    <string name="easy_split_loading">Загружаю список приложений…</string>
+    <string name="easy_split_nothing_found">Такого приложения нет</string>
+    <string name="easy_split_row_direct">без VPN</string>
+    <string name="easy_split_row_vpn">через VPN</string>
+    <string name="easy_split_save_reconnect">Сохранить и переподключить</string>
+    <string name="easy_split_saved">Сохранено. Начнёт работать при включении защиты</string>
+    <string name="easy_split_saved_reconnect">Сохранено. Защита переподключена</string>
+    <string name="easy_split_unsaved_title">Сохранить изменения?</string>
+    <string name="easy_split_unsaved">Вы изменили список приложений, но не сохранили его.</string>
+    <string name="easy_split_discard">Не сохранять</string>
+    <string name="easy_split_lockdown_title">Android блокирует интернет без VPN</string>
+    <string name="easy_split_lockdown">В Android включено «Блокировать соединения без VPN». Выбранные приложения останутся без интернета. Отключите это в настройках VPN.</string>
+    <string name="easy_split_open_vpn_settings">Открыть настройки VPN</string>
     <string name="easy_msg_routing_on">Маршрутизация включена. Сработает при следующем подключении.</string>
     <string name="easy_msg_routing_off">Маршрутизация выключена: весь трафик пойдёт через Shpun. Сработает при следующем подключении.</string>
     <string name="easy_licenses">О программе и лицензии</string>
@@ -335,4 +357,5 @@
     <string name="easy_traffic_used_only">Использовано %1$s</string>
     <string name="easy_traffic_exhausted">Лимит исчерпан</string>
     <string name="easy_traffic_percent">Использовано %1$d%% лимита</string>
+    <string name="easy_split_conflict">Оставьте хотя бы одно приложение из списка v2rayNG в VPN.</string>
 </resources>

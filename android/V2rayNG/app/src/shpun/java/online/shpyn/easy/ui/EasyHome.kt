@@ -70,7 +70,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Main-screen tabs of A-018 variant A (Happ-like layout, Shpun look). */
-enum class EasyTab { HOME, SERVERS, SETTINGS, SUBSCRIPTIONS, CABINET, ADVANCED }
+enum class EasyTab { HOME, SERVERS, SETTINGS, SUBSCRIPTIONS, CABINET, ADVANCED, SPLIT }
 
 internal val CardShape = RoundedCornerShape(22.dp)
 internal val CardBrush = Brush.verticalGradient(listOf(ShpunColors.S2, ShpunColors.S1))
@@ -188,7 +188,8 @@ internal fun TopBar(title: String, showLogo: Boolean, onBack: (() -> Unit)? = nu
                 Image(painterResource(R.drawable.shpun_shield), null, Modifier.size(32.dp))
                 Spacer(Modifier.width(8.dp))
             }
-            Text(title, Modifier.weight(1f), color = ShpunColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A long title ("Раздельное туннелирование") goes on to a second line instead of being cut.
+            Text(title, Modifier.weight(1f), color = ShpunColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
     }

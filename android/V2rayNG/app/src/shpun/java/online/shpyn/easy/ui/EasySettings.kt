@@ -193,7 +193,7 @@ private fun ExitChip(record: online.shpyn.easy.core.diag.ExitRecord) {
 
 /** "Расширенные настройки": things an ordinary user never needs. Shpun routing (#4) and the v2rayNG screens. */
 @Composable
-fun AdvancedScreen(state: EasyUiState, onBack: () -> Unit, onRouting: (Boolean) -> Unit, onV2rayNg: () -> Unit) {
+fun AdvancedScreen(state: EasyUiState, onBack: () -> Unit, onRouting: (Boolean) -> Unit, onV2rayNg: () -> Unit, onSplit: () -> Unit = {}) {
     TopBar(stringResource(R.string.easy_advanced_settings), showLogo = false, onBack = onBack)
     state.messageRes?.let { res ->
         LiveNotice(stringResource(res, state.messageSlot?.let { slotName(it) } ?: ""), messageKind(res), Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
@@ -207,6 +207,9 @@ fun AdvancedScreen(state: EasyUiState, onBack: () -> Unit, onRouting: (Boolean) 
         Card {
             SwitchRow(stringResource(R.string.easy_routing), stringResource(if (state.routingOn) R.string.easy_routing_on_hint else R.string.easy_routing_off_hint),
                 state.routingOn, onRouting)
+            RowDivider()
+            // #62: next to routing and available whatever the routing switch says.
+            SettingsRow(ShpunIcon.SLIDERS, stringResource(R.string.easy_split_title), splitSummary(state.directApps), onClick = onSplit)
         }
         GroupTitle(stringResource(R.string.easy_group_expert))
         Card {

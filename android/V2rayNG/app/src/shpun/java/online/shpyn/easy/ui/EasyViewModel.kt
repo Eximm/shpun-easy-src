@@ -69,6 +69,8 @@ data class EasyUiState(
     /** Null = automatic choice. */
     val manualServer: String? = null,
     val chosenServer: String? = null,
+    /** #62: how many apps go without the VPN (split tunnelling). */
+    val directApps: Int = 0,
     /** The server the subscription itself picks (its own automatic profile first); tapping it means "automatic". */
     val autoServer: String? = null,
     val testing: Boolean = false,
@@ -272,7 +274,7 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // #4: no upstream presets or bundled geo files; rules and geo files come from the panel's profile.
             withContext(Dispatchers.IO) { EasyRouting.startUp(app) }
-            _state.update { it.copy(routingOn = EasyRouting.enabled) }
+            _state.update { it.copy(routingOn = EasyRouting.enabled, directApps = EasySplit.direct().size) }
             val outcome = withContext(Dispatchers.IO) {
                 EasyStore.cleanupStaging()
                 EasyActivation.applyEmbedded(app).also {
@@ -556,6 +558,16 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** #4: advanced switch. Takes effect at the next connection, as in Happ. */
+    /** #62: store the apps that go without the VPN; a running VPN reconnects once to take them. */
+    fun setDirectApps(apps: Set<String>) {
+        val running = _state.value.running
+        _state.update { it.copy(directApps = apps.size) }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { EasySplit.save(apps) }
+            if (running) LauncherManager.restartService(getApplication())
+        }
+    }
+
     fun setRouting(on: Boolean) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { EasyRouting.enabled = on }
