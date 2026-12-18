@@ -143,6 +143,7 @@ class EasyMainActivity : ComponentActivity() {
                             onSendCode = ::sendCode,
                             onDeviceRefresh = ::restoreByCode,
                             onCabinet = { openUrl(getString(R.string.easy_cabinet_url)) },
+                            onCheckConnection = vm::checkConnection,
                         )
                         EasyTab.SERVERS -> ServersScreen(
                             state = state,

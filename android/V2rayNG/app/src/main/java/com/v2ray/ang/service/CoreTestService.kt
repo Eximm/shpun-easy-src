@@ -30,6 +30,13 @@ class CoreTestService : Service() {
 
     // manage active batch workers so each batch is independent and cancellable
     private val activeWorkers = ConcurrentHashMap<RealPingWorkerService, String>()
+
+    // SHPUN-PATCH: #57 the last start delivered here. A finished batch stops the service only with this id, so a
+    // start request already queued behind it keeps the service: an unconditional stopSelf() there either cancels
+    // the new batch (its results never arrive) or brings down a startForegroundService() target before it could
+    // call startForeground(), which the system answers by killing the process.
+    private val lifecycleHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var lastStartId = 0
     private val cancelAction by lazy {
         val intent = Intent(this, CoreTestService::class.java).putExtra(
             "content",
@@ -83,6 +90,7 @@ class CoreTestService : Service() {
      * @return The start mode.
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId // SHPUN-PATCH: #57
         NotificationHelper.startForeground(
             this,
             NotificationChannelType.CORE_TEST,
@@ -125,8 +133,16 @@ class CoreTestService : Service() {
                 guids = guidsList,
                 onlyTcp = message.onlyTcp,
                 onEvent = { event ->
-                    if (activeWorkers.containsKey(worker)) {
-                        handleWorkerEvent(event, message, requestId) { activeWorkers.remove(worker) }
+                    // Serialize the final removal and stop with the whole of onStartCommand.
+                    // The worker thread must not observe a new startId before its worker is registered.
+                    if (event is RealPingEvent.Finish) {
+                        lifecycleHandler.post {
+                            if (activeWorkers.containsKey(worker)) {
+                                handleWorkerEvent(event, message, requestId) { activeWorkers.remove(worker) }
+                            }
+                        }
+                    } else if (activeWorkers.containsKey(worker)) {
+                        handleWorkerEvent(event, message, requestId) {}
                     }
                 }
             )
@@ -152,7 +168,10 @@ class CoreTestService : Service() {
             }
 
             is RealPingEvent.Result -> {
-                MmkvManager.encodeServerTestDelayMillis(event.guid, event.delayMillis)
+                // Easy's parallel TCP pass is only a preview. Never overwrite a real result in storage.
+                if (!message.onlyTcp || !requestId.startsWith("shpun-easy-ping-tcp#")) {
+                    MmkvManager.encodeServerTestDelayMillis(event.guid, event.delayMillis)
+                }
                 MessageHelper.sendMsg2UI(
                     this,
                     AppConfig.MSG_MEASURE_CONFIG_SUCCESS,
@@ -174,9 +193,9 @@ class CoreTestService : Service() {
 
                 MessageHelper.sendMsg2UI(this, AppConfig.MSG_MEASURE_CONFIG_FINISH, event.status, requestId)
                 onWorkerDone()
+                // SHPUN-PATCH: #57 stop only when no newer start is queued; onDestroy removes the notification.
                 if (activeWorkers.isEmpty()) {
-                    NotificationHelper.stopForeground(this)
-                    stopSelf()
+                    stopSelfResult(lastStartId)
                 }
             }
         }

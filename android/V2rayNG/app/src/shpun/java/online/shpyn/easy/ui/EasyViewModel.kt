@@ -42,6 +42,8 @@ import online.shpyn.easy.core.network.NetworkKind
 import online.shpyn.easy.core.network.ReconnectGuard
 import online.shpyn.easy.core.network.SlotChoice
 import online.shpyn.easy.core.network.SlotSelector
+import online.shpyn.easy.core.ping.PingSeries
+import com.v2ray.ang.extension.isComplexType
 import online.shpyn.easy.core.slots.SlotChange
 import online.shpyn.easy.core.slots.SlotId
 import online.shpyn.easy.core.slots.SlotProblem
@@ -70,6 +72,11 @@ data class EasyUiState(
     val testing: Boolean = false,
     /** Servers still waiting for their first result of this check: shown as "…", never as an old value. */
     val pingPending: Set<String> = emptySet(),
+    /** #57: servers of the last check that got no result at all (check stopped or test process lost): "не проверен". */
+    val pingUnmeasured: Set<String> = emptySet(),
+    /** Response time of the running connection (one request through the live core, like Happ); null = not measured. */
+    val liveDelay: Long? = null,
+    val liveDelayPending: Boolean = false,
     val connectedSince: Long = 0,
     /** Slot being refreshed from the subscriptions screen. */
     val refreshing: SlotId? = null,
@@ -94,6 +101,8 @@ data class EasyUiState(
     val runningServerName: String? = null,
     /** Last successful update and panel period of each mode on the phone (#32). */
     val updates: Map<SlotId, SlotUpdate> = emptyMap(),
+    /** #57: the newest abnormal end of an app process in the last two weeks, shown in Settings. */
+    val lastExit: online.shpyn.easy.core.diag.ExitRecord? = null,
 ) {
     /** Server shown on Home: the running one while connected, else the one for the next connection. */
     val currentServerName: String? get() = if (running) runningServerName ?: chosen?.name else chosen?.name
@@ -162,7 +171,13 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
                     val now = System.currentTimeMillis()
                     val since = EasyStore.connectedSince.takeIf { it > 0 && intent.getIntExtra("key", 0) == AppConfig.MSG_STATE_RUNNING }
                         ?: now.also { EasyStore.connectedSince = it }
-                    _state.update { it.copy(running = true, busy = false, messageRes = null, connectedSince = since) }
+                    val fresh = intent.getIntExtra("key", 0) == AppConfig.MSG_STATE_START_SUCCESS
+                    if (fresh) resetLiveProbe()
+                    _state.update { it.copy(running = true, busy = false, messageRes = null, connectedSince = since,
+                        liveDelayPending = !fresh && it.liveDelayPending,
+                        liveDelay = if (fresh) null else it.liveDelay) }
+                    // A new connection (or the screen found one running): measure it once; the core needs a moment.
+                    if (fresh || _state.value.liveDelay == null) viewModelScope.launch { delay(LIVE_DELAY_SETTLE_MS); checkConnection() }
                     if (_state.value.activeSlot == null) {
                         // Screen opened while the VPN already ran: recover the live slot, or a manual
                         // server choice would only apply after the next reconnect.
@@ -174,28 +189,46 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
                     } else reloadSlots()
                 }
                 AppConfig.MSG_STATE_NOT_RUNNING, AppConfig.MSG_STATE_STOP_SUCCESS -> {
+                    resetLiveProbe()
                     EasyStore.connectedSince = 0
-                    _state.update { it.copy(running = false, busy = false, activeSlot = null, connectedSince = 0) }
+                    _state.update { it.copy(running = false, busy = false, activeSlot = null, connectedSince = 0,
+                        liveDelay = null, liveDelayPending = false) }
                     reloadSlots()
+                }
+                AppConfig.MSG_MEASURE_DELAY_RESULT -> {
+                    if (liveRequest == null || intent.getStringExtra(MessageHelper.EXTRA_REQUEST_ID) != liveRequest) return
+                    @Suppress("DEPRECATION")
+                    val r = intent.getSerializableExtra("content") as? com.v2ray.ang.dto.ConnectionTestResult ?: return
+                    resetLiveProbe()
+                    // Only the time is used; the country/IP part of upstream's second message is never shown.
+                    _state.update { st ->
+                        st.copy(liveDelay = r.delayMillis, liveDelayPending = false,
+                            servers = st.servers.map { row -> if (row.id == st.runningServerId) row.copy(delayMs = r.delayMillis) else row })
+                    }
+                }
+                AppConfig.MSG_MEASURE_DELAY_CANCEL -> {
+                    if (liveRequest == null || intent.getStringExtra(MessageHelper.EXTRA_REQUEST_ID) != liveRequest) return
+                    resetLiveProbe()
+                    _state.update { it.copy(liveDelayPending = false) }
                 }
                 AppConfig.MSG_MEASURE_CONFIG_SUCCESS -> {
+                    val series = ping ?: return
                     val request = intent.getStringExtra(MessageHelper.EXTRA_REQUEST_ID)
+                    if (!series.owns(request)) return // an older check: changes nothing, reloads nothing
                     @Suppress("DEPRECATION")
-                    val r = intent.getSerializableExtra("content") as? com.v2ray.ang.dto.RealPingResult
-                    // A TCP miss is not a verdict (a group entry or a blocked port): the proxy check decides.
-                    if (r != null && (request == realRequest() || (request == tcpRequest() && r.delayMillis > 0)))
-                        _state.update { it.copy(pingPending = it.pingPending - r.guid) }
-                    reloadSlots()
+                    val r = intent.getSerializableExtra("content") as? com.v2ray.ang.dto.RealPingResult ?: return
+                    val shown = series.onResult(request, r.guid, r.delayMillis, System.currentTimeMillis()) ?: return
+                    // One row changes: no store reload per result.
+                    _state.update { st ->
+                        st.copy(pingPending = series.waiting,
+                            servers = st.servers.map { row -> if (row.id == r.guid) row.copy(delayMs = shown) else row })
+                    }
                 }
                 AppConfig.MSG_MEASURE_CONFIG_FINISH, AppConfig.MSG_MEASURE_CONFIG_CANCEL -> {
+                    val series = ping ?: return
                     val request = intent.getStringExtra(MessageHelper.EXTRA_REQUEST_ID)
-                    val tcpDone = request == tcpRequest() && intent.getIntExtra("key", 0) == AppConfig.MSG_MEASURE_CONFIG_FINISH
-                    // The quick TCP pass frees the button; the proxy check keeps refining the numbers in the background.
-                    // Messages of an older check (the user pressed again) change nothing here.
-                    if (request == tcpRequest() || request == realRequest())
-                        _state.update { it.copy(testing = false, pingPending = if (tcpDone) it.pingPending else emptySet()) }
-                    if (tcpDone) startRealPing()
-                    reloadSlots()
+                    if (!series.owns(request)) return
+                    if (series.onPassEnd(request, System.currentTimeMillis())) endPing(series)
                 }
                 AppConfig.MSG_STATE_START_FAILURE ->
                     _state.update { it.copy(running = false, busy = false, messageRes = R.string.easy_msg_start_failed) }
@@ -215,6 +248,11 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        viewModelScope.launch {
+            val records = withContext(Dispatchers.IO) { online.shpyn.easy.EasyExitLog.collect(app) }
+            val recent = records.firstOrNull()?.takeIf { System.currentTimeMillis() - it.timeMs < EXIT_SHOWN_MS }
+            _state.update { it.copy(lastExit = recent) }
+        }
         runCatching {
             ContextCompat.registerReceiver(app, serviceReceiver, IntentFilter(AppConfig.BROADCAST_ACTION_ACTIVITY), Utils.receiverFlags())
             MessageHelper.sendMsg2Service(app, AppConfig.MSG_REGISTER_CLIENT, "")
@@ -392,28 +430,106 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Real-ping of the shown slot's servers through upstream CoreTestService. */
+    /**
+     * Real-ping of the shown slot's servers through upstream CoreTestService (#57).
+     *
+     * Two passes start together while the screen is in front (a start from the background may be refused):
+     * a parallel TCP connect for plain links, answering within about a second, and the real check through each
+     * proxy for every server, the server in use requested first (the core guard takes them roughly, not strictly,
+     * in that order). Each result fills its row as it comes. Full Xray profiles
+     * (the panel's XRAY_JSON) have no single address for TCP and are checked one at a time by the core (JNI guard),
+     * up to 12 s each when a server does not answer. The button stays busy until the real check ends, so a second
+     * press never queues another full series behind the first one. A watchdog ends the check if the test process
+     * is lost: rows without a result then read "не проверен", not "нет ответа".
+     * serverGuids, not subscriptionId: upstream's "remove invalid after test" must never delete slot servers.
+     */
     fun testPing() {
-        val ids = _state.value.servers.map { it.id }
-        if (ids.isEmpty() || _state.value.testing) return
-        _state.update { it.copy(testing = true, pingPending = ids.toSet()) }
-        // Two passes (owner: "в Happ миллисекунды"): a parallel TCP connect to every server answers within about
-        // a second; then the real check through each proxy replaces the numbers and finds servers that accept
-        // TCP but do not work. A dead server no longer holds the whole check until the core's timeout.
-        // serverGuids, not subscriptionId: upstream's "remove invalid after test" must never delete slot servers.
-        MessageHelper.sendMsg2TestService(getApplication(),
-            TestServiceMessage(AppConfig.MSG_MEASURE_CONFIG_START, serverGuids = ids, onlyTcp = true), tcpRequest(++pingGen))
-        pingIds = ids
+        val s = _state.value
+        val ids = s.servers.map { it.id }
+        if (ids.isEmpty() || s.testing) return
+        val gen = ++pingGen
+        _state.update { it.copy(testing = true, pingPending = ids.toSet(), pingUnmeasured = emptySet()) }
+        viewModelScope.launch {
+            val ordered = PingSeries.order(ids, listOf(s.currentServerId, s.chosenServer))
+            val quick = withContext(Dispatchers.IO) { ordered.filter(::tcpMeasurable) }
+            if (gen != pingGen) return@launch
+            val series = PingSeries(gen, ordered, quick, System.currentTimeMillis())
+            ping = series
+            LogUtil.i(AppConfig.TAG, "Shpun: ping #$gen start, servers=${ordered.size} tcp=${quick.size}")
+            if (quick.isNotEmpty())
+                MessageHelper.sendMsg2TestService(getApplication(),
+                    TestServiceMessage(AppConfig.MSG_MEASURE_CONFIG_START, serverGuids = quick, onlyTcp = true), series.tcpRequest)
+            MessageHelper.sendMsg2TestService(getApplication(),
+                TestServiceMessage(AppConfig.MSG_MEASURE_CONFIG_START, serverGuids = ordered), series.realRequest)
+            pingWatchdog?.cancel()
+            pingWatchdog = viewModelScope.launch {
+                delay(PingSeries.limitMs(ordered.size))
+                if (ping === series && !series.finished) {
+                    LogUtil.w(AppConfig.TAG, "Shpun: ping #$gen got no end message, stopping it")
+                    MessageHelper.sendMsg2TestService(getApplication(), TestServiceMessage(AppConfig.MSG_MEASURE_CONFIG_CANCEL))
+                    series.abandon(System.currentTimeMillis())
+                    endPing(series)
+                }
+            }
+        }
     }
 
-    private var pingIds: List<String> = emptyList()
-    private var pingGen = 0
-    private fun tcpRequest(gen: Int = pingGen) = "$PING_TCP#$gen"
-    private fun realRequest(gen: Int = pingGen) = "$PING_REAL#$gen"
+    /**
+     * Response time of the running connection, as Happ shows it: one request through the core that already carries
+     * the traffic (upstream MSG_MEASURE_DELAY), so no second core, no JNI queue, usually about a second.
+     */
+    fun checkConnection() {
+        val s = _state.value
+        if (!s.running || s.liveDelayPending) return
+        val request = "$LIVE_REQUEST#${++liveGen}"
+        liveRequest = request
+        _state.update { it.copy(liveDelayPending = true) }
+        MessageHelper.sendMsg2ServiceForResult(getApplication(), AppConfig.MSG_MEASURE_DELAY, request) { handled ->
+            if (!handled && liveRequest == request) _state.update { it.copy(liveDelayPending = false) }
+        }
+        liveWatchdog?.cancel()
+        liveWatchdog = viewModelScope.launch {
+            delay(LIVE_DELAY_LIMIT_MS) // the core gives up after 12 s, twice at most
+            if (liveRequest == request && _state.value.liveDelayPending) {
+                liveRequest = null
+                _state.update { it.copy(liveDelayPending = false, liveDelay = -1) }
+            }
+        }
+    }
 
-    private fun startRealPing() {
-        val ids = pingIds.ifEmpty { return }
-        MessageHelper.sendMsg2TestService(getApplication(), TestServiceMessage(AppConfig.MSG_MEASURE_CONFIG_START, serverGuids = ids), realRequest())
+    private fun resetLiveProbe() {
+        liveRequest = null
+        liveWatchdog?.cancel()
+    }
+
+    private var liveRequest: String? = null
+    private var liveGen = android.os.SystemClock.elapsedRealtimeNanos()
+    private var liveWatchdog: Job? = null
+
+    private var ping: PingSeries? = null
+    private var pingGen = android.os.SystemClock.elapsedRealtime().toInt()
+    private var pingWatchdog: Job? = null
+
+    private fun endPing(series: PingSeries) {
+        if (ping !== series) return
+        pingWatchdog?.cancel()
+        val first = series.firstResultAtMs?.let { it - series.startedAtMs }
+        val total = (series.endedAtMs ?: System.currentTimeMillis()) - series.startedAtMs
+        LogUtil.w(AppConfig.TAG, "Shpun: ping #${series.generation} end, first=${first ?: "-"}ms total=${total}ms " +
+            "results=${series.values.size} answered=${series.values.count { it.value > 0 }} unmeasured=${series.unmeasured.size}")
+        _state.update { it.copy(testing = false, pingPending = emptySet(), pingUnmeasured = series.unmeasured) }
+        reloadSlots()
+    }
+
+    /** Same test as upstream's TCP pass (RealPingWorkerService.startTcping): only plain links have one address. */
+    private fun tcpMeasurable(guid: String): Boolean {
+        val config = MmkvManager.decodeServerConfig(guid) ?: return false
+        return !config.configType.isComplexType()
+            && config.configType != com.v2ray.ang.enums.EConfigType.HYSTERIA2
+            && config.configType != com.v2ray.ang.enums.EConfigType.WIREGUARD
+            && config.alpn?.split(',')?.all { it.trim().startsWith("h3") } != true
+            && !config.server.isNullOrEmpty()
+            && config.serverPort?.toIntOrNull() != null
     }
 
     /** The user swiped the result message away or it faded out; a device rejection is a card, not a message. */
@@ -710,8 +826,10 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         private const val DEBOUNCE_POLL_MS = 3_100L
-        private const val PING_TCP = "shpun-easy-ping-tcp"
-        private const val PING_REAL = "shpun-easy-ping"
+        private const val EXIT_SHOWN_MS = 14L * 24 * 3600 * 1000
+        private const val LIVE_REQUEST = "shpun-easy-live"
+        private const val LIVE_DELAY_SETTLE_MS = 1_500L
+        private const val LIVE_DELAY_LIMIT_MS = 30_000L
 
         private fun nowSec() = System.currentTimeMillis() / 1000
 

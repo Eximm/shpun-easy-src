@@ -43,6 +43,8 @@ object EasyStore {
     private const val KEY_REJECTION = "rejection_"
     private const val KEY_MANUAL_SERVER = "manual_server_"
     private const val KEY_CONNECTED_SINCE = "connected_since"
+    private const val KEY_EXIT_SEEN = "exit_seen_up_to"
+    private const val KEY_EXIT_RECORDS = "exit_records"
     private const val KEY_FALLBACK = "fallback_url_"
     private const val KEY_STAGED_FALLBACK = "staged_fallback_url_"
     private const val KEY_SCHEDULE_MIGRATED = "schedule_migrated_v2"
@@ -496,6 +498,20 @@ object EasyStore {
     fun chosenServer(slot: SlotId): String? = ServerPicker.choose(serverInfos(slot).map { it.entry }, manualServer(slot))
 
     /** Start of the current VPN session (epoch ms), 0 = unknown; kept across screen restarts for the timer. */
+    /** #57: newest process end already read from the system (ApplicationExitInfo timestamp). */
+    var exitSeenUpTo: Long
+        get() = storage.decodeLong(KEY_EXIT_SEEN, 0L)
+        set(value) {
+            storage.encode(KEY_EXIT_SEEN, value)
+        }
+
+    /** #57: last abnormal process ends, newest first, as ExitRecord.encode() lines (no addresses, no configs). */
+    var exitRecords: List<String>
+        get() = storage.decodeString(KEY_EXIT_RECORDS, null)?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
+        set(value) {
+            storage.encode(KEY_EXIT_RECORDS, value.joinToString("\n"))
+        }
+
     var connectedSince: Long
         get() = storage.decodeLong(KEY_CONNECTED_SINCE, 0L)
         set(value) {

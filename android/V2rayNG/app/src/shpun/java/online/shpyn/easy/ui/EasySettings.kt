@@ -161,6 +161,31 @@ fun SettingsScreen(
         }
         Text(stringResource(R.string.easy_version, BuildConfig.VERSION_NAME), color = ShpunColors.Muted, fontSize = 16.sp,
             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), textAlign = TextAlign.Center)
+        state.lastExit?.let { ExitChip(it) }
+    }
+}
+
+/** #57: the last crash of the app, so the owner can tell support when and where it happened. */
+@Composable
+private fun ExitChip(record: online.shpyn.easy.core.diag.ExitRecord) {
+    val time = remember(record.timeMs) {
+        java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(record.timeMs))
+    }
+    val where = stringResource(when (record.process) {
+        online.shpyn.easy.core.diag.ExitRecord.Process.APP -> R.string.easy_exit_app
+        online.shpyn.easy.core.diag.ExitRecord.Process.VPN -> R.string.easy_exit_vpn
+        online.shpyn.easy.core.diag.ExitRecord.Process.TASKS -> R.string.easy_exit_tasks
+        online.shpyn.easy.core.diag.ExitRecord.Process.OTHER -> R.string.easy_exit_other
+    })
+    val what = stringResource(when (record.reason) {
+        online.shpyn.easy.core.diag.ExitRecord.CRASH -> R.string.easy_exit_crash
+        online.shpyn.easy.core.diag.ExitRecord.CRASH_NATIVE -> R.string.easy_exit_crash_native
+        online.shpyn.easy.core.diag.ExitRecord.ANR -> R.string.easy_exit_anr
+        else -> R.string.easy_exit_killed
+    })
+    val text = stringResource(R.string.easy_exit_last, time, where, what) + (record.exception?.let { " · $it" } ?: "")
+    Box(Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) {
+        StatusChip(text, ShpunColors.Warn, dot = false, wrap = true)
     }
 }
 

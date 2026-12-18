@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -233,6 +234,7 @@ fun ColumnScope.HomeScreen(
     onSendCode: (String) -> Unit,
     onDeviceRefresh: () -> Unit,
     onCabinet: () -> Unit,
+    onCheckConnection: () -> Unit = {},
 ) {
     val logo = when {
         state.running -> LogoState.ON
@@ -274,7 +276,7 @@ fun ColumnScope.HomeScreen(
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 8.dp).riseIn(2)) {
-                    ServerCard(state, onServers)
+                    ServerCard(state, onServers, onCheckConnection)
                     ModeSelector(state.mode, onMode)
                 }
             }
@@ -319,7 +321,7 @@ fun ColumnScope.HomeScreen(
                     state.deviceRejected -> DeviceRejectedCard(state)
                     // Every subscription expired or empty: show the code, keep the slots (contract "Восстановление").
                     state.needsRecovery -> RecoveryCard(state, stringResource(R.string.easy_no_working_title), onSendCode, onDeviceRefresh, null, null, onCabinet)
-                    else -> ServerCard(state, onServers)
+                    else -> ServerCard(state, onServers, onCheckConnection)
                 }
                 ModeSelector(state.mode, onMode)
             }
@@ -517,7 +519,7 @@ private fun SessionLine(state: EasyUiState) {
 }
 
 @Composable
-private fun ServerCard(state: EasyUiState, onClick: () -> Unit) {
+private fun ServerCard(state: EasyUiState, onClick: () -> Unit, onCheckConnection: () -> Unit = {}) {
     // #32: the name of the server, never "Автовыбор": the running profile while connected, the one for the next
     // connection otherwise. An automatic recommendation is never presented as the active connection.
     val name = state.currentServerName
@@ -542,16 +544,34 @@ private fun ServerCard(state: EasyUiState, onClick: () -> Unit) {
                 }
                 Text(sub, color = ShpunColors.Muted, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            row?.let { PingText(it.delayMs, it.id in state.pingPending) }
+            if (state.running) {
+                // Like Happ: the response time of the live connection; a tap measures it again (its own 48 dp target).
+                val desc = stringResource(R.string.easy_live_delay_check)
+                Box(
+                    Modifier.heightIn(min = 48.dp).widthIn(min = 64.dp).clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = !state.liveDelayPending, role = Role.Button, onClick = onCheckConnection)
+                        .semantics { contentDescription = desc },
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    when {
+                        state.liveDelayPending -> PingText(0, pending = true)
+                        state.liveDelay != null -> PingText(state.liveDelay)
+                        else -> Text(stringResource(R.string.easy_live_delay_tap), color = ShpunColors.Accent2, fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            } else row?.let { PingText(it.delayMs, it.id in state.pingPending, it.id in state.pingUnmeasured) }
             ShpunIconView(ShpunIcon.CHEVRON, ShpunColors.Muted, 22.dp, 2.4f, Modifier.padding(start = 6.dp))
         }
     }
 }
 
 @Composable
-internal fun PingText(delayMs: Long, pending: Boolean = false) {
+internal fun PingText(delayMs: Long, pending: Boolean = false, unmeasured: Boolean = false) {
     val (text, color) = when {
         pending -> stringResource(R.string.easy_ping_checking) to ShpunColors.Muted
+        // #57: the check stopped before this server got a result; not the same as a server that did not answer.
+        unmeasured -> stringResource(R.string.easy_ping_unmeasured) to ShpunColors.Muted
         delayMs == 0L -> stringResource(R.string.easy_ping_unknown) to ShpunColors.Muted
         delayMs < 0L -> stringResource(R.string.easy_ping_none) to ShpunColors.Muted
         else -> stringResource(R.string.easy_ping_ms, delayMs.toInt()) to when {
@@ -674,7 +694,8 @@ fun ColumnScope.ServersScreen(
                 Card {
                     val live = state.running && row.id == state.runningServerId
                     ServerChoiceRow(row.name, if (live) stringResource(R.string.easy_server_live) else row.detail, row.delayMs,
-                        selected = state.manualServer == row.id, pending = row.id in state.pingPending) { onChoose(row.id) }
+                        selected = state.manualServer == row.id, pending = row.id in state.pingPending,
+                        unmeasured = row.id in state.pingUnmeasured) { onChoose(row.id) }
                 }
             }
         }
@@ -689,7 +710,8 @@ fun ColumnScope.ServersScreen(
 
 /** One choice; the selected one gets a green frame, a tinted background and a check. */
 @Composable
-private fun ServerChoiceRow(title: String, subtitle: String, delayMs: Long?, selected: Boolean, pending: Boolean = false, onClick: () -> Unit) {
+private fun ServerChoiceRow(title: String, subtitle: String, delayMs: Long?, selected: Boolean, pending: Boolean = false,
+                            unmeasured: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     val sel by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0f, motion(250), label = "sel")
     Row(
@@ -710,6 +732,6 @@ private fun ServerChoiceRow(title: String, subtitle: String, delayMs: Long?, sel
             Text(title, color = ShpunColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) Text(subtitle, color = ShpunColors.Muted, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        delayMs?.let { PingText(it, pending) }
+        delayMs?.let { PingText(it, pending, unmeasured) }
     }
 }

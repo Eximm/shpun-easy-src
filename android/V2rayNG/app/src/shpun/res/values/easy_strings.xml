@@ -106,6 +106,19 @@
     <string name="easy_ping_none">нет ответа</string>
     <string name="easy_ping_unknown">—</string>
     <string name="easy_ping_checking">…</string>
+    <string name="easy_ping_unmeasured">не проверен</string>
+    <string name="easy_live_delay_tap">пинг</string>
+    <string name="easy_live_delay_check">Проверить отклик текущего подключения</string>
+    <!-- #57: last abnormal end of an app process, Settings -->
+    <string name="easy_exit_last">Последний сбой: %1$s · %2$s · %3$s</string>
+    <string name="easy_exit_app">приложение</string>
+    <string name="easy_exit_vpn">защита</string>
+    <string name="easy_exit_tasks">проверка серверов</string>
+    <string name="easy_exit_other">фоновая задача</string>
+    <string name="easy_exit_crash">ошибка</string>
+    <string name="easy_exit_crash_native">ошибка ядра</string>
+    <string name="easy_exit_anr">не отвечало</string>
+    <string name="easy_exit_killed">закрыто системой</string>
     <string name="easy_no_servers_no_sub_title">На телефоне нет подписки</string>
     <string name="easy_no_servers_no_sub">Подключите подписку на главном экране.</string>
     <string name="easy_msg_nothing_to_update">На телефоне пока нет подписки — обновлять нечего.</string>

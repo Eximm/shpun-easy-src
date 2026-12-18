@@ -12,6 +12,7 @@ import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.contracts.IDialerService
 import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.dto.ConnectionTestResult
@@ -381,7 +382,8 @@ object CoreServiceManager {
                 }
             }
 
-            if (time >= 0) {
+            // SHPUN-PATCH: #57 Shpun Easy shows only the delay; no follow-up request to an IP/country service.
+            if (time >= 0 && BuildConfig.FLAVOR != "shpun") {
                 val endpoint = SpeedtestManager.getRemoteIPInfo()
                 if (endpoint != null && (endpoint.country != null || endpoint.ipAddress != null)) {
                     ensureActive()

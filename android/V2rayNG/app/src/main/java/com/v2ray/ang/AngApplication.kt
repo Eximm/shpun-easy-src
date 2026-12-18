@@ -37,6 +37,18 @@ class AngApplication : Application() {
 
         MmkvManager.initialize(this)
 
+        // SHPUN-PATCH: #57 the system keeps only "crash" for a fatal Java exception. Remember its class name
+        // (no message, no stack: they may hold addresses or config parts), the process and the time, for the
+        // flavor's crash line in Settings. The previous handler still runs, so the crash itself is unchanged.
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                val process = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) getProcessName() else ""
+                MmkvManager.encodeSettings(AppConfig.PREF_LAST_FATAL, "${System.currentTimeMillis()}|$process|${error.javaClass.simpleName.take(80)}")
+            }
+            previousHandler?.uncaughtException(thread, error)
+        }
+
         AppLocaleManager.initialize(this)
 
         // Initialize WorkManager with the custom configuration
